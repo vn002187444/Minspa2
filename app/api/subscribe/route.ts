@@ -9,21 +9,27 @@ const ALLOWED_ORIGINS = [
   'http://localhost:3000',
 ];
 
+function isExactAllowedOrigin(urlStr: string | null): boolean {
+  if (!urlStr) return false;
+  try {
+    const origin = new URL(urlStr).origin;
+    return ALLOWED_ORIGINS.includes(origin);
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const origin = req.headers.get('origin');
     const referer = req.headers.get('referer');
-    const isValidOrigin = origin
-      ? ALLOWED_ORIGINS.some(o => origin.startsWith(o))
-      : referer
-        ? ALLOWED_ORIGINS.some(o => referer.startsWith(o))
-        : false;
+    const isValidOrigin = isExactAllowedOrigin(origin) || isExactAllowedOrigin(referer);
 
     if (!isValidOrigin) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      return NextResponse.json({ error: 'Forbidden: Invalid Origin' }, { status: 403 });
     }
 
-    const { subscription, userId, customerId } = await req.json();
+    const { subscription, customerId } = await req.json();
 
     if (!subscription) {
       return NextResponse.json({ error: 'Subscription object is required' }, { status: 400 });
@@ -31,16 +37,9 @@ export async function POST(req: NextRequest) {
 
     const supabase = await createClient();
 
-    // Determine the user ID to associate
-    let targetUserId = userId;
-    
-    // If no userId is sent, try getting from the current session (for staff, admins, etc.)
-    if (!targetUserId && !customerId) {
-      const session = await getSession();
-      if (session?.user?.id) {
-        targetUserId = session.user.id;
-      }
-    }
+    // Đối với Nhân viên & Admin: BẮT BUỘC lấy userId từ Session trên Server (chống IDOR mạo danh userId)
+    const session = await getSession();
+    const targetUserId = session?.user?.id || null;
 
     let resultError = null;
 

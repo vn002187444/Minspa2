@@ -53,11 +53,16 @@ export async function loginWithPin(pin: string) {
     const normPin = pin.trim();
 
     const headerList = await headers();
-    const ip = headerList.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+    const ip =
+      headerList.get('cf-connecting-ip') ||
+      headerList.get('x-real-ip') ||
+      headerList.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      'unknown';
 
-    const rl = await rateLimit(`login:pin:${ip}`, 5, 60);
+    // Giới hạn nghiêm ngặt 3 lần thử / 5 phút (chống brute-force PIN)
+    const rl = await rateLimit(`login:pin:${ip}`, 3, 300);
     if (!rl.allowed) {
-      return { success: false, message: 'Quá nhiều lần thử. Vui lòng thử lại sau 60 giây.' };
+      return { success: false, message: 'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 5 phút.' };
     }
 
     const supabase = await createClient();
@@ -73,8 +78,17 @@ export async function loginWithPin(pin: string) {
       for (const u of users) {
         if (u.pin_hash && await verifyPassword(normPin, u.pin_hash)) {
           const userRoleNormalized = (u.role || '').trim().toUpperCase();
+
+          // BẢO VỆ ĐẶC QUYỀN: Tài khoản ADMIN / MANAGER bắt buộc đăng nhập bằng Mật khẩu chuẩn, cấm dùng PIN ngắn
+          if (userRoleNormalized === 'ADMIN' || userRoleNormalized === 'MANAGER') {
+            return {
+              success: false,
+              message: 'Tài khoản Quản lý / Admin bắt buộc đăng nhập bằng Tên đăng nhập và Mật khẩu đầy đủ.'
+            };
+          }
+
           await createSession({ id: u.id, role: userRoleNormalized, username: u.username });
-          const dest = (userRoleNormalized === 'ADMIN' || userRoleNormalized === 'MANAGER') ? '/admin' : '/staff';
+          const dest = '/staff';
           return { success: true, redirect: dest, redirectUrl: dest };
         }
       }
