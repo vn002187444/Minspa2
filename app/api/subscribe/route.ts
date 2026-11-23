@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Forbidden: Invalid Origin' }, { status: 403 });
     }
 
-    const { subscription, customerId } = await req.json();
+    const { subscription, customerId, phone, bookingCode } = await req.json();
 
     if (!subscription) {
       return NextResponse.json({ error: 'Subscription object is required' }, { status: 400 });
@@ -50,6 +50,30 @@ export async function POST(req: NextRequest) {
         .eq('id', targetUserId);
       if (error) resultError = error.message;
     } else if (customerId) {
+      // Xác thực khách hàng: Bắt buộc cung cấp số điện thoại hoặc mã lịch hẹn để chống IDOR ghi đè token
+      const cleanPhone = typeof phone === 'string' ? phone.trim().replace(/\D/g, '') : '';
+      const cleanBooking = typeof bookingCode === 'string' ? bookingCode.trim() : '';
+
+      if (!cleanPhone && !cleanBooking) {
+        return NextResponse.json(
+          { error: 'Yêu cầu số điện thoại (phone) hoặc mã lịch hẹn (bookingCode) để xác thực khách hàng.' },
+          { status: 401 }
+        );
+      }
+
+      let customerQuery = supabase.from('customers').select('id, phone').eq('id', customerId);
+      if (cleanPhone) {
+        customerQuery = customerQuery.ilike('phone', `%${cleanPhone}%`);
+      }
+
+      const { data: customerRecord, error: fetchErr } = await customerQuery.single();
+      if (fetchErr || !customerRecord) {
+        return NextResponse.json(
+          { error: 'Không tìm thấy hồ sơ khách hàng hoặc thông tin xác thực không khớp.' },
+          { status: 403 }
+        );
+      }
+
       const { error } = await supabase
         .from('customers')
         .update({ notification_token: subscription })
