@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { createClient } from '@/utils/supabase/server';
 import { getAutoSeoSecret, verifyBearerAuth } from '@/lib/autoseo-partner';
 
@@ -27,6 +28,12 @@ export async function DELETE(
       .maybeSingle();
 
     if (!soft.error) {
+      try {
+        revalidateTag('blog-posts', 'max');
+        revalidatePath('/');
+        revalidatePath('/blog');
+        revalidatePath('/sitemap.xml');
+      } catch {}
       return NextResponse.json({ success: true, id, archived: true });
     }
 
@@ -34,6 +41,12 @@ export async function DELETE(
     if (hard.error) {
       return NextResponse.json({ success: false, error: hard.error.message }, { status: 500 });
     }
+    try {
+      revalidateTag('blog-posts', 'max');
+      revalidatePath('/');
+      revalidatePath('/blog');
+      revalidatePath('/sitemap.xml');
+    } catch {}
     return NextResponse.json({ success: true, id, deleted: true });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err?.message || 'Internal error' }, { status: 500 });

@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAutoSeoSecret, verifyBearerAuth } from '@/lib/autoseo-partner';
+import { BLOG_CATEGORIES } from '@/lib/blog-niche';
 
 export const dynamic = 'force-dynamic';
 
 const DEFAULT_CATEGORIES = [
-  { id: 'cham-soc-da', slug: 'cham-soc-da', name: 'Chăm Sóc Da' },
-  { id: 'tre-hoa', slug: 'tre-hoa', name: 'Trẻ Hóa' },
-  { id: 'tri-mun', slug: 'tri-mun', name: 'Trị Mụn' },
-  { id: 'spa-body', slug: 'spa-body', name: 'Spa Body' },
+  ...BLOG_CATEGORIES.map((c) => ({ id: c.slug, slug: c.slug, name: c.name })),
   { id: 'goi-dau', slug: 'goi-dau', name: 'Gội Đầu Dưỡng Sinh' },
 ];
 

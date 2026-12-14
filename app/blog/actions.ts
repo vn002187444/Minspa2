@@ -7,6 +7,7 @@ import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { sanitizeHtml, stripHtml } from "@/lib/sanitize";
 import { cleanBlogTitle, normalizeNFC } from "@/lib/utils";
 import { ensureGeoAlt, generateBlogImageAlt } from "@/lib/image-alt";
+import { isBeautyNichePost, matchesBlogCategory } from "@/lib/blog-niche";
 
 function sanitizePost(post: any) {
   const normalized = normalizeNFC(post || {});
@@ -21,48 +22,97 @@ function sanitizePost(post: any) {
   return sanitized;
 }
 
-const getCachedPublicBlogPosts = unstable_cache(
-  async (page: number, pageSize: number) => {
-    const supabase = await createClient();
-    const from = (page - 1) * pageSize;
-    const to = from + pageSize - 1;
+async function fetchAllPublicBlogRows() {
+  const supabase = await createClient();
+  const rows: any[] = [];
+  const batchSize = 1000;
+  let includeCategoryCol = true;
 
-    const { data: posts, count, error } = await supabase
-      .from('blogs')
-      .select('id, title, slug, summary, image_url, image_alt, created_at, updated_at, published, keywords', { count: 'exact' })
-      .eq('published', true)
-      .order('created_at', { ascending: false })
-      .range(from, to);
+  for (let offset = 0; offset < 5000; offset += batchSize) {
+    let data: any[] | null = null;
+    let error: any = null;
+
+    if (includeCategoryCol) {
+      const res = await supabase
+        .from('blogs')
+        .select('id, title, slug, summary, image_url, image_alt, created_at, updated_at, published, keywords, category')
+        .eq('published', true)
+        .order('created_at', { ascending: false })
+        .range(offset, offset + batchSize - 1);
+      data = res.data;
+      error = res.error;
+    } else {
+      const res = await supabase
+        .from('blogs')
+        .select('id, title, slug, summary, image_url, image_alt, created_at, updated_at, published, keywords')
+        .eq('published', true)
+        .order('created_at', { ascending: false })
+        .range(offset, offset + batchSize - 1);
+      data = res.data;
+      error = res.error;
+    }
+
+    if (error && includeCategoryCol && /column.*category/i.test(error.message || '')) {
+      includeCategoryCol = false;
+      const retry = await supabase
+        .from('blogs')
+        .select('id, title, slug, summary, image_url, image_alt, created_at, updated_at, published, keywords')
+        .eq('published', true)
+        .order('created_at', { ascending: false })
+        .range(offset, offset + batchSize - 1);
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       console.error("Error reading public blogs:", error);
-      return { posts: [], total: 0, page, pageSize, totalPages: 0 };
+      break;
     }
+    if (!data || data.length === 0) break;
+    rows.push(...data);
+    if (data.length < batchSize) break;
+  }
 
-    const total = count ?? posts?.length ?? 0;
-    return {
-      posts: (posts || []).map(sanitizePost),
-      total,
-      page,
-      pageSize,
-      totalPages: Math.ceil(total / pageSize),
-    };
+  return rows;
+}
+
+const getCachedAllPublicBlogPosts = unstable_cache(
+  async () => {
+    const rows = await fetchAllPublicBlogRows();
+    return rows.filter(isBeautyNichePost).map(sanitizePost);
   },
-  ['blog-posts-list'],
+  ['blog-posts-all-public'],
   { revalidate: 300, tags: ['blog-posts'] }
 );
 
-export async function getBlogPosts(page: number = 1, pageSize: number = 6, includeDrafts: boolean = false) {
+export async function getBlogPosts(
+  page: number = 1,
+  pageSize: number = 6,
+  includeDrafts: boolean = false,
+  category?: string
+) {
   const safePage = Math.max(1, Number(page) || 1);
   const safePageSize = Math.max(1, Math.min(100, Number(pageSize) || 6));
 
   if (!includeDrafts) {
-    return getCachedPublicBlogPosts(safePage, safePageSize);
+    const allPublic = await getCachedAllPublicBlogPosts();
+    const filtered = category
+      ? allPublic.filter((post: any) => matchesBlogCategory(post, category))
+      : allPublic;
+    const total = filtered.length;
+    const from = (safePage - 1) * safePageSize;
+    return {
+      posts: filtered.slice(from, from + safePageSize),
+      total,
+      page: safePage,
+      pageSize: safePageSize,
+      totalPages: Math.ceil(total / safePageSize),
+    };
   }
 
   const session = await getSession();
   if (!session || (session.user.role !== 'ADMIN' && session.user.role !== 'MANAGER')) {
-    return getCachedPublicBlogPosts(safePage, safePageSize);
+    return getBlogPosts(safePage, safePageSize, false, category);
   }
 
   const supabase = await createClient();
@@ -105,6 +155,9 @@ const getMemoizedBlogPostBySlug = cache(async (slug: string) => {
         if (error) {
           console.warn(`Blog not found for slug: ${slug}, error:`, error?.message);
         }
+        return null;
+      }
+      if (!isBeautyNichePost(data)) {
         return null;
       }
       return sanitizePost(data);
@@ -234,6 +287,9 @@ export async function saveBlogPost(postData: {
     }
   }
 
+  revalidateTag('blog-posts', 'max');
+  revalidateTag(`blog-post-${normalized.slug}`, 'max');
+  revalidatePath('/');
   revalidatePath('/blog');
   revalidatePath(`/blog/${normalized.slug}`);
   revalidatePath('/sitemap.xml');
@@ -258,6 +314,8 @@ export async function deleteBlogPost(id: string) {
     throw new Error(error.message || 'Lỗi khi xóa bài viết.');
   }
 
+  revalidateTag('blog-posts', 'max');
+  revalidatePath('/');
   revalidatePath('/blog');
   revalidatePath('/sitemap.xml');
   revalidatePath('/admin/blog');

@@ -14,6 +14,7 @@ import {
 } from '@/lib/autoseo-partner';
 import { ensureGeoAlt, generateBlogImageAlt } from '@/lib/image-alt';
 import { sanitizeHtml } from '@/lib/sanitize';
+import { extractCategorySlug, isBeautyNichePost, resolveBlogCategory } from '@/lib/blog-niche';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -21,8 +22,10 @@ export const runtime = 'nodejs';
 function pickCategory(payload: AutoSeoPublishPayload): string | null {
   const first = payload.categories?.[0];
   if (!first) return null;
-  if (typeof first === 'string') return first;
-  return first.slug || first.name || null;
+  const rawSlug = extractCategorySlug(first);
+  if (!rawSlug) return null;
+  const resolved = resolveBlogCategory(rawSlug);
+  return resolved ? resolved.slug : rawSlug;
 }
 
 export async function POST(req: NextRequest) {
@@ -66,23 +69,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'Missing title/slug' }, { status: 400 });
   }
 
-  const offNicheCheckText = [
+  const category = pickCategory(payload);
+  if (!isBeautyNichePost({
     title,
-    String(payload.excerpt || ''),
-    String(payload.seo?.metaDescription || payload.metaDescription || ''),
-    pickCategory(payload) || '',
-    Array.isArray(payload.tags) ? payload.tags.join(' ') : '',
-    stripHtml(String(payload.contentHtml || payload.contentMarkdown || '')).slice(0, 1500),
-  ]
-    .join(' ')
-    .toLowerCase();
-
-  const OFF_NICHE_BLOCK_REGEX =
-    /\b(bitcoin|crypto|cryptocurrency|ethereum|blockchain|web3|nft|forex|white elephant|prank box|tiktok settlement|donald trump|presidential election|cve-\d{4}|malware|ransomware)\b/i;
-  const BEAUTY_SPA_POSITIVE_REGEX =
-    /(spa|nail|móng|tóc|gội|dưỡng sinh|massage|chăm sóc da|da mặt|mụn|nám|tàn nhang|trẻ hóa|làm đẹp|nối mi|phun xăm|triệt lông|thư giãn|cổ vai gáy|facial|skincare|beauty|wellness|hair|manicure|pedicure|collagen|serum|mỹ phẩm|lavita|min spa|min nail)/i;
-
-  if (OFF_NICHE_BLOCK_REGEX.test(offNicheCheckText) || !BEAUTY_SPA_POSITIVE_REGEX.test(offNicheCheckText)) {
+    slug,
+    summary: String(payload.excerpt || payload.seo?.metaDescription || payload.metaDescription || ''),
+    keywords: Array.isArray(payload.tags) ? payload.tags.join(' ') : '',
+    category,
+    content: stripHtml(String(payload.contentHtml || payload.contentMarkdown || '')).slice(0, 1500),
+  })) {
     return NextResponse.json(
       { success: false, error: 'Off-niche content rejected for Min Spa / Min Nail' },
       { status: 422 },
@@ -96,7 +91,6 @@ export async function POST(req: NextRequest) {
     .slice(0, 300);
   const featuredImageUrl = String(payload.featuredImage?.url || payload.featuredImageUrl || '').trim();
   const featuredImageAlt = String(payload.featuredImage?.alt || '').trim();
-  const category = pickCategory(payload);
 
   const contentHtmlRaw = String(payload.contentHtml || '').trim();
   const contentMarkdown = String(payload.contentMarkdown || '').trim();
@@ -106,7 +100,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'Missing contentHtml/contentMarkdown' }, { status: 400 });
   }
 
-  const keywords = Array.isArray(payload.tags) ? payload.tags.filter(Boolean).join(', ') : '';
+  const tagList = Array.isArray(payload.tags) ? payload.tags.map((t) => String(t).trim()).filter(Boolean) : [];
+  if (category && !tagList.some((t) => extractCategorySlug(t) === category)) {
+    tagList.unshift(category);
+  }
+  const keywords = tagList.join(', ');
   const imageAlt = ensureGeoAlt(featuredImageAlt || generateBlogImageAlt(title), title).normalize('NFC');
   const now = new Date().toISOString();
   const baseUrl = getSiteBaseUrl(req.url);
@@ -178,6 +176,7 @@ export async function POST(req: NextRequest) {
     try {
       revalidateTag('blog-posts', 'max');
       revalidateTag(`blog-post-${savedSlug}`, 'max');
+      revalidatePath('/');
       revalidatePath('/blog');
       revalidatePath(`/blog/${savedSlug}`);
       revalidatePath('/sitemap.xml');

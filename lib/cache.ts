@@ -2,6 +2,7 @@ import { unstable_cache } from 'next/cache';
 import { createClient } from '@/utils/supabase/server';
 import { normalizeNFC } from '@/lib/utils';
 import { getSeoSettings } from '@/lib/seo';
+import { isBeautyNichePost } from '@/lib/blog-niche';
 
 /**
  * Wrapper to cache Supabase calls and normalize all text to NFC.
@@ -53,10 +54,10 @@ export async function getCachedBlogPosts() {
     const supabase = await createClient();
     const { data } = await supabase
       .from('blogs')
-      .select('id, title, slug, summary, image_url, image_alt, created_at')
+      .select('id, title, slug, summary, keywords, image_url, image_alt, created_at')
       .eq('published', true)
       .order('created_at', { ascending: false })
-      .limit(3);
-    return data || [];
+      .limit(20);
+    return (data || []).filter(isBeautyNichePost).slice(0, 3);
   }, 3600);
 }

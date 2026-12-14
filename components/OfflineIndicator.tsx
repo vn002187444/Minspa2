@@ -5,10 +5,12 @@ import { useOnlineSync } from '@/hooks/useOnlineSync';
 import { CloudOff, RefreshCw } from 'lucide-react';
 
 export default function OfflineIndicator() {
-  const [isOffline, setIsOffline] = useState(typeof navigator !== 'undefined' && !navigator.onLine);
+  const [isOffline, setIsOffline] = useState(false);
   const { pendingCount, isSyncing, sync } = useOnlineSync();
 
   useEffect(() => {
+    const syncNetworkStatus = () => setIsOffline(typeof navigator !== 'undefined' && !navigator.onLine);
+    queueMicrotask(syncNetworkStatus);
     const handleOnline = () => setIsOffline(false);
     const handleOffline = () => setIsOffline(true);
     window.addEventListener('online', handleOnline);

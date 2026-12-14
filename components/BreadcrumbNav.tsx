@@ -7,6 +7,13 @@ interface BreadcrumbItem {
 }
 
 export default function BreadcrumbNav({ items }: { items: BreadcrumbItem[] }) {
+  const trailItems = items.filter((item, idx) => {
+    if (idx === 0 && (item.url === '/' || item.name.trim().toLowerCase() === 'trang chủ')) {
+      return false;
+    }
+    return true;
+  });
+
   if (items.length === 0) return null;
 
   return (
@@ -18,10 +25,10 @@ export default function BreadcrumbNav({ items }: { items: BreadcrumbItem[] }) {
             <span className="sr-only sm:not-sr-only">Trang chủ</span>
           </Link>
         </li>
-        {items.map((item, index) => (
+        {trailItems.map((item, index) => (
           <li key={item.url} className="flex items-center gap-1">
             <ChevronRight className="w-3 h-3 text-stone-300" aria-hidden="true" />
-            {index === items.length - 1 ? (
+            {index === trailItems.length - 1 ? (
               <span className="text-[#8D6E53] font-bold truncate max-w-[200px]" title={item.name}>
                 {item.name}
               </span>
