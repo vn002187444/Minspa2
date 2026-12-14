@@ -1,7 +1,31 @@
 import { createClient as createRealClient } from '@supabase/supabase-js';
 
+const SUPABASE_FETCH_TIMEOUT_MS = 8000;
+
+async function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const timeoutSignal = AbortSignal.timeout(SUPABASE_FETCH_TIMEOUT_MS);
+  const signal = init?.signal
+    ? AbortSignal.any([init.signal, timeoutSignal])
+    : timeoutSignal;
+  return fetch(input, { ...init, signal });
+}
+
+const realClientCache = new Map<string, ReturnType<typeof createRealClient<any>>>();
+
+function getCachedRealClient(supabaseUrl: string, supabaseKey: string) {
+  const cacheKey = `${supabaseUrl}::${supabaseKey}`;
+  let client = realClientCache.get(cacheKey);
+  if (!client) {
+    client = createRealClient<any>(supabaseUrl, supabaseKey, {
+      global: { fetch: fetchWithTimeout },
+    });
+    realClientCache.set(cacheKey, client);
+  }
+  return client;
+}
+
 function buildClient(supabaseUrl: string, supabaseKey: string) {
-  const client = createRealClient(supabaseUrl, supabaseKey);
+  const client = getCachedRealClient(supabaseUrl, supabaseKey);
 
   // Override auth.getUser to resolve from our custom JWT cookie session,
   // since we manage users via a custom `users` table, not Supabase Auth.

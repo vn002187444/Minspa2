@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { createClient } from '@/utils/supabase/server';
 import {
   AutoSeoPublishPayload,
@@ -63,6 +64,29 @@ export async function POST(req: NextRequest) {
   const slug = String(payload.slug || slugify(title)).trim();
   if (!title || !slug) {
     return NextResponse.json({ success: false, error: 'Missing title/slug' }, { status: 400 });
+  }
+
+  const offNicheCheckText = [
+    title,
+    String(payload.excerpt || ''),
+    String(payload.seo?.metaDescription || payload.metaDescription || ''),
+    pickCategory(payload) || '',
+    Array.isArray(payload.tags) ? payload.tags.join(' ') : '',
+    stripHtml(String(payload.contentHtml || payload.contentMarkdown || '')).slice(0, 1500),
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  const OFF_NICHE_BLOCK_REGEX =
+    /\b(bitcoin|crypto|cryptocurrency|ethereum|blockchain|web3|nft|forex|white elephant|prank box|tiktok settlement|donald trump|presidential election|cve-\d{4}|malware|ransomware)\b/i;
+  const BEAUTY_SPA_POSITIVE_REGEX =
+    /(spa|nail|móng|tóc|gội|dưỡng sinh|massage|chăm sóc da|da mặt|mụn|nám|tàn nhang|trẻ hóa|làm đẹp|nối mi|phun xăm|triệt lông|thư giãn|cổ vai gáy|facial|skincare|beauty|wellness|hair|manicure|pedicure|collagen|serum|mỹ phẩm|lavita|min spa|min nail)/i;
+
+  if (OFF_NICHE_BLOCK_REGEX.test(offNicheCheckText) || !BEAUTY_SPA_POSITIVE_REGEX.test(offNicheCheckText)) {
+    return NextResponse.json(
+      { success: false, error: 'Off-niche content rejected for Min Spa / Min Nail' },
+      { status: 422 },
+    );
   }
 
   const excerpt = String(payload.excerpt || '').trim().slice(0, 500);
@@ -150,11 +174,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: saveError?.message || 'Save failed' }, { status: 500 });
     }
 
-    const publishedUrl = `${baseUrl}/blog/${saved.slug || slug}`;
+    const savedSlug = String(saved.slug || slug);
+    try {
+      revalidateTag('blog-posts', 'max');
+      revalidateTag(`blog-post-${savedSlug}`, 'max');
+      revalidatePath('/blog');
+      revalidatePath(`/blog/${savedSlug}`);
+      revalidatePath('/sitemap.xml');
+    } catch {
+      // Cache invalidation is best-effort outside standard request runtime
+    }
+
+    const publishedUrl = `${baseUrl}/blog/${savedSlug}`;
     return NextResponse.json({
       success: true,
       articleId: String(saved.id),
-      slug: String(saved.slug || slug),
+      slug: savedSlug,
       publishedUrl,
       status: 'published',
     }, { status: 201 });

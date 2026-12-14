@@ -9,12 +9,13 @@ import { vi } from 'date-fns/locale';
 import GlobalSearch from '@/components/GlobalSearch';
 import BreadcrumbSchema from '@/components/BreadcrumbSchema';
 import { getBaseUrl } from '@/lib/env';
+import { cleanBlogTitle } from '@/lib/utils';
 
-export const revalidate = 60; // Revalidate every minute
+export const revalidate = 300; // Revalidate every 5 minutes
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ page?: string }> }): Promise<Metadata> {
   const { page: pageStr } = await searchParams;
-  const pageNum = parseInt(pageStr || '1', 10);
+  const pageNum = Math.max(1, parseInt(pageStr || '1', 10) || 1);
   const baseUrl = getBaseUrl();
   const canonical = pageNum > 1 ? `${baseUrl}/blog?page=${pageNum}` : `${baseUrl}/blog`;
   return {

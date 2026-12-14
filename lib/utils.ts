@@ -27,3 +27,17 @@ export function normalizeNFC<T>(data: T): T {
   }
   return data
 }
+
+/**
+ * Strips accidental trailing brand suffixes (e.g. "| Spa Min", "| Min Nail & Hair", dangling "|")
+ * from blog titles before rendering or storing.
+ */
+export function cleanBlogTitle(title: string): string {
+  if (!title) return ''
+  return title
+    .normalize('NFC')
+    .replace(/\s*\|\s*(Spa Min|Min Nail\s*&\s*Hair|Min Salon)\s*$/i, '')
+    .replace(/\s*-\s*Min Nail\s*&\s*Hair\s*$/i, '')
+    .replace(/\s*\|\s*$/, '')
+    .trim()
+}

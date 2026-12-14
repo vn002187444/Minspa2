@@ -1,7 +1,6 @@
 // Reconstructed layout.tsx for Min Nail & Hair application
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
-import { cookies } from "next/headers";
 import "./globals.css";
 
 import SkipLink from "@/components/SkipLink";
@@ -11,7 +10,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import WebVitals from "@/components/WebVitals";
 
 import PwaSupport from "@/components/PwaSupport";
-import { DEFAULT_LOCALE, LANGUAGES, COOKIE_NAME } from "@/lib/i18n/config";
+import { DEFAULT_LOCALE, LANGUAGES } from "@/lib/i18n/config";
 
 import { getBaseUrl } from "@/lib/env";
 import { getSeoSettings } from "@/lib/seo";
@@ -105,13 +104,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const baseUrl = getBaseUrl();
-  const cookieStore = await cookies();
-  const { headers } = await import("next/headers");
-  const headerList = await headers();
-  const headerLocale = headerList.get("x-locale");
-  const cookieLocale = cookieStore.get(COOKIE_NAME)?.value;
-  const rawLocale = headerLocale || cookieLocale;
-  const lang = rawLocale && LANGUAGES[rawLocale] ? rawLocale : DEFAULT_LOCALE;
+  const lang = DEFAULT_LOCALE;
 
   return (
     <html

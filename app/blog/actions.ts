@@ -1,66 +1,122 @@
 'use server'
 
+import { cache } from "react";
 import { createClient } from "@/utils/supabase/server";
 import { getSession } from "@/utils/auth";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { sanitizeHtml, stripHtml } from "@/lib/sanitize";
-import { normalizeNFC } from "@/lib/utils";
+import { cleanBlogTitle, normalizeNFC } from "@/lib/utils";
 import { ensureGeoAlt, generateBlogImageAlt } from "@/lib/image-alt";
-
-export async function getBlogPosts(page: number = 1, pageSize: number = 6, includeDrafts: boolean = false) {
-  const supabase = await createClient();
-  const from = (page - 1) * pageSize;
-  const to = from + pageSize - 1;
-
-  let query = supabase
-    .from('blogs')
-    .select('id, title, slug, summary, content, image_url, image_alt, created_at, updated_at, published, keywords', { count: 'exact' })
-    .order('created_at', { ascending: false });
-
-  if (!includeDrafts) {
-    query = query.eq('published', true);
-  }
-
-  const { data: posts, count } = await query.range(from, to);
-
-  if (count === null) {
-    const { data, error } = await supabase
-      .from('blogs')
-      .select('id, title, slug, summary, content, image_url, image_alt, created_at, updated_at, keywords')
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      console.error("Error reading blogs:", error);
-      return { posts: [], total: 0, page: 1, pageSize: 6, totalPages: 0 };
-    }
-    return { posts: (data || []).map(sanitizePost), total: data?.length || 0, page: 1, pageSize: 6, totalPages: 1 };
-  }
-
-  return { posts: (posts || []).map(sanitizePost), total: count || 0, page, pageSize, totalPages: Math.ceil((count || 0) / pageSize) };
-}
 
 function sanitizePost(post: any) {
   const normalized = normalizeNFC(post || {});
-  return {
+  const sanitized: Record<string, any> = {
     ...normalized,
-    content: sanitizeHtml(normalized.content || ''),
+    title: cleanBlogTitle(normalized.title || ''),
     summary: stripHtml(normalized.summary || ''),
+  };
+  if (normalized.content !== undefined) {
+    sanitized.content = sanitizeHtml(normalized.content || '');
+  }
+  return sanitized;
+}
+
+const getCachedPublicBlogPosts = unstable_cache(
+  async (page: number, pageSize: number) => {
+    const supabase = await createClient();
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+
+    const { data: posts, count, error } = await supabase
+      .from('blogs')
+      .select('id, title, slug, summary, image_url, image_alt, created_at, updated_at, published, keywords', { count: 'exact' })
+      .eq('published', true)
+      .order('created_at', { ascending: false })
+      .range(from, to);
+
+    if (error) {
+      console.error("Error reading public blogs:", error);
+      return { posts: [], total: 0, page, pageSize, totalPages: 0 };
+    }
+
+    const total = count ?? posts?.length ?? 0;
+    return {
+      posts: (posts || []).map(sanitizePost),
+      total,
+      page,
+      pageSize,
+      totalPages: Math.ceil(total / pageSize),
+    };
+  },
+  ['blog-posts-list'],
+  { revalidate: 300, tags: ['blog-posts'] }
+);
+
+export async function getBlogPosts(page: number = 1, pageSize: number = 6, includeDrafts: boolean = false) {
+  const safePage = Math.max(1, Number(page) || 1);
+  const safePageSize = Math.max(1, Math.min(100, Number(pageSize) || 6));
+
+  if (!includeDrafts) {
+    return getCachedPublicBlogPosts(safePage, safePageSize);
+  }
+
+  const session = await getSession();
+  if (!session || (session.user.role !== 'ADMIN' && session.user.role !== 'MANAGER')) {
+    return getCachedPublicBlogPosts(safePage, safePageSize);
+  }
+
+  const supabase = await createClient();
+  const from = (safePage - 1) * safePageSize;
+  const to = from + safePageSize - 1;
+
+  const { data: posts, count, error } = await supabase
+    .from('blogs')
+    .select('id, title, slug, summary, content, image_url, image_alt, created_at, updated_at, published, keywords', { count: 'exact' })
+    .order('created_at', { ascending: false })
+    .range(from, to);
+
+  if (error) {
+    console.error("Error reading admin blogs:", error);
+    return { posts: [], total: 0, page: safePage, pageSize: safePageSize, totalPages: 0 };
+  }
+
+  const total = count ?? posts?.length ?? 0;
+  return {
+    posts: (posts || []).map(sanitizePost),
+    total,
+    page: safePage,
+    pageSize: safePageSize,
+    totalPages: Math.ceil(total / safePageSize),
   };
 }
 
-export async function getBlogPostBySlug(slug: string) {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('blogs')
-    .select('id, title, slug, summary, content, image_url, image_alt, created_at, updated_at, keywords')
-    .eq('slug', slug)
-    .single();
+const getMemoizedBlogPostBySlug = cache(async (slug: string) => {
+  return unstable_cache(
+    async () => {
+      const supabase = await createClient();
+      const { data, error } = await supabase
+        .from('blogs')
+        .select('id, title, slug, summary, content, image_url, image_alt, created_at, updated_at, keywords')
+        .eq('slug', slug)
+        .eq('published', true)
+        .single();
 
-  if (error) {
-    console.warn(`Blog not found for slug: ${slug}, error:`, error?.message);
-    return null;
-  }
-  return sanitizePost(data);
+      if (error || !data) {
+        if (error) {
+          console.warn(`Blog not found for slug: ${slug}, error:`, error?.message);
+        }
+        return null;
+      }
+      return sanitizePost(data);
+    },
+    ['blog-post-by-slug', slug],
+    { revalidate: 300, tags: ['blog-posts', `blog-post-${slug}`] }
+  )();
+});
+
+export async function getBlogPostBySlug(slug: string) {
+  if (!slug) return null;
+  return getMemoizedBlogPostBySlug(slug);
 }
 
 export async function saveBlogPost(postData: {
@@ -100,14 +156,16 @@ export async function saveBlogPost(postData: {
     throw new Error('Cấm dùng <h1> trong nội dung — H1 đã là tiêu đề. Chỉ dùng <h2>/<h3>.');
   }
 
+  const cleanedTitle = cleanBlogTitle(normalized.title || '') || normalized.title;
+
   // Enforce GEO alt: not null, NFC, contains Lavita/Thủ Đức
   const enforcedAlt = normalized.image_alt?.trim()
-    ? ensureGeoAlt(normalized.image_alt, normalized.title).normalize('NFC')
-    : ensureGeoAlt(generateBlogImageAlt(normalized.title), normalized.title).normalize('NFC');
+    ? ensureGeoAlt(normalized.image_alt, cleanedTitle).normalize('NFC')
+    : ensureGeoAlt(generateBlogImageAlt(cleanedTitle), cleanedTitle).normalize('NFC');
 
   if (postData.id) {
     const updates: Record<string, unknown> = {
-      title: normalized.title,
+      title: cleanedTitle,
       slug: normalized.slug,
       summary: stripHtml(normalized.summary || ''),
       content: sanitizeHtml(normalized.content || ''),

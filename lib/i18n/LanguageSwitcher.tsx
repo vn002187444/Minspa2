@@ -13,6 +13,7 @@ export default function LanguageSwitcher() {
     const match = document.cookie.match(new RegExp(`(^| )${COOKIE_NAME}=([^;]+)`))
     if (match && LANGUAGES[match[2]]) {
       setCurrentLang(match[2]) // eslint-disable-line react-hooks/set-state-in-effect
+      document.documentElement.lang = match[2]
     }
   }, [])
 

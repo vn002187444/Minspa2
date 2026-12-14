@@ -21,7 +21,16 @@ export default function LinkSuggester({ currentId, keywords }: { currentId?: str
       try {
         const { getBlogPosts } = await import('../../blog/actions');
         const { posts: allPosts } = await getBlogPosts(1, 50);
-        setPosts(allPosts.filter((p: any) => p.id !== currentId));
+        setPosts(
+          (allPosts || [])
+            .filter((p: any) => p.id !== currentId && p.slug)
+            .map((p: any) => ({
+              id: String(p.id),
+              title: String(p.title || ''),
+              slug: String(p.slug),
+              keywords: typeof p.keywords === 'string' ? p.keywords : undefined,
+            }))
+        );
       } catch {}
     }
     load();

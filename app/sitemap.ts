@@ -24,7 +24,7 @@ function withHreflang(url: string): MetadataRoute.Sitemap[number]['alternates'] 
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = getBaseUrl();
+  const baseUrl = getBaseUrl().replace(/\/+$/, '');
 
   const routes: MetadataRoute.Sitemap = [
     '',
@@ -44,19 +44,37 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   const blogMap = new Map<string, MetadataRoute.Sitemap[number]>();
+  const svcMap = new Map<string, MetadataRoute.Sitemap[number]>();
 
   try {
     const supabase = await createClient();
-    const { data: blogs } = await supabase
-      .from('blogs')
-      .select('slug, created_at, updated_at')
-      .eq('published', true)
-      .order('created_at', { ascending: false });
+    const [blogsRes, servicesRes] = await Promise.all([
+      supabase
+        .from('blogs')
+        .select('slug, created_at, updated_at')
+        .eq('published', true)
+        .order('created_at', { ascending: false })
+        .limit(5000),
+      supabase
+        .from('services')
+        .select('name, updated_at, created_at, is_active')
+        .eq('is_active', true)
+        .limit(200),
+    ]);
 
-    if (blogs) {
-      for (const post of blogs) {
-        const url = `${baseUrl}/blog/${post.slug}`;
-        blogMap.set(post.slug, {
+    if (blogsRes.error) {
+      logger.error('Error fetching blogs for sitemap', blogsRes.error as unknown as Error);
+    } else if (blogsRes.data) {
+      for (const post of blogsRes.data) {
+        const slug = String(post.slug || '').trim();
+        if (!slug || /\s/.test(slug)) continue;
+        const url = `${baseUrl}/blog/${slug}`;
+        try {
+          new URL(url);
+        } catch {
+          continue;
+        }
+        blogMap.set(slug, {
           url,
           lastModified: (post.updated_at || post.created_at)
             ? new Date(post.updated_at || post.created_at).toISOString()
@@ -67,47 +85,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         });
       }
     }
-  } catch (err) {
-    logger.error('Error fetching blogs for sitemap', err as Error);
-  }
 
-  try {
-    const supabase = await createClient();
-    const { data: articles } = await supabase
-      .from('seo_articles')
-      .select('blog_slug, published_at')
-      .not('blog_slug', 'is', null)
-      .order('published_at', { ascending: false });
-
-    if (articles) {
-      for (const a of articles) {
-        if (!blogMap.has(a.blog_slug)) {
-          const url = `${baseUrl}/blog/${a.blog_slug}`;
-          blogMap.set(a.blog_slug, {
-            url,
-            lastModified: a.published_at
-              ? new Date(a.published_at).toISOString()
-              : new Date().toISOString(),
-            changeFrequency: 'weekly',
-            priority: 0.6,
-            alternates: withHreflang(url),
-          });
-        }
-      }
-    }
-  } catch (err) {
-    logger.error('Error fetching seo_articles for sitemap', err as Error);
-  }
-
-  // Thêm services vào sitemap (khắc phục orphan, tăng GEO coverage)
-  const svcMap = new Map<string, MetadataRoute.Sitemap[number]>();
-  try {
-    const supabase = await createClient();
-    const { data: services } = await supabase.from('services').select('name, updated_at, created_at, is_active').eq('is_active', true).limit(200);
-    if (services) {
-      for (const s of services as any[]) {
-        const slug = slugify(s.name);
+    if (servicesRes.error) {
+      logger.error('Error fetching services for sitemap', servicesRes.error as unknown as Error);
+    } else if (servicesRes.data) {
+      for (const s of servicesRes.data as any[]) {
+        const slug = slugify(s.name || '');
+        if (!slug) continue;
         const url = `${baseUrl}/dich-vu/${slug}`;
+        try {
+          new URL(url);
+        } catch {
+          continue;
+        }
         svcMap.set(slug, {
           url,
           lastModified: s.updated_at || s.created_at ? new Date(s.updated_at || s.created_at).toISOString() : new Date().toISOString(),
@@ -118,7 +108,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }
     }
   } catch (err) {
-    logger.error('Error fetching services for sitemap', err as Error);
+    logger.error('Error generating sitemap entries', err as Error);
   }
 
   return [...routes, ...blogMap.values(), ...svcMap.values()];

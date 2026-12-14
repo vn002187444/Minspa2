@@ -23,6 +23,15 @@ export default function ArticleSchema({
   articleSection,
   wordCount,
 }: ArticleSchemaProps) {
+  let siteOrigin = '';
+  if (baseUrl) {
+    try {
+      siteOrigin = new URL(baseUrl).origin;
+    } catch {
+      siteOrigin = '';
+    }
+  }
+
   const schema: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
@@ -42,7 +51,7 @@ export default function ArticleSchema({
       name: "Min Nail & Hair",
       logo: {
         "@type": "ImageObject",
-        url: `${baseUrl || ''}/icons/icon-512.png`,
+        url: `${siteOrigin}/icons/icon-512.png`,
       },
     },
     mainEntityOfPage: {
