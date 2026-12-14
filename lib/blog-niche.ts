@@ -133,6 +133,14 @@ export function isBeautyNichePost(post: BlogNicheInput): boolean {
   return BEAUTY_SPA_POSITIVE_REGEX.test(combined);
 }
 
+export function stripBrandMentions(text: string): string {
+  return text
+    .replace(/\bmin\s*nail\s*(?:&amp;|&)\s*(?:hair|hai|ha|h)?\b/gi, ' ')
+    .replace(/\bmin\s*nail\s+hair\b/gi, ' ')
+    .replace(/\bmin\s*(?:nail|spa|salon)\b/gi, ' ')
+    .replace(/\bmin-nail-hair\b/gi, ' ');
+}
+
 export function matchesBlogCategory(post: BlogNicheInput, requestedCategory: unknown): boolean {
   const reqSlug = extractCategorySlug(requestedCategory);
   if (!reqSlug || reqSlug === 'all' || reqSlug === 'tat-ca') return true;
@@ -149,7 +157,7 @@ export function matchesBlogCategory(post: BlogNicheInput, requestedCategory: unk
       return true;
     }
 
-    const keywordsSlugs = (post.keywords || '')
+    const keywordsSlugs = stripBrandMentions(post.keywords || '')
       .split(',')
       .map((k) => slugify(k.trim()))
       .filter(Boolean);
@@ -157,16 +165,25 @@ export function matchesBlogCategory(post: BlogNicheInput, requestedCategory: unk
       return true;
     }
 
-    const text = [post.title || '', post.slug || '', post.summary || '', post.keywords || '']
-      .join(' ')
-      .normalize('NFC');
-    return targetCat.pattern.test(text);
+    const titleAndSlug = stripBrandMentions([post.title || '', post.slug || ''].join(' ').normalize('NFC'));
+    if (targetCat.pattern.test(titleAndSlug)) {
+      return true;
+    }
+
+    // If title+slug clearly belongs to another category, don't let summary mentions misclassify it
+    const titlePrimaryCat = BLOG_CATEGORIES.find((c) => c.pattern.test(titleAndSlug));
+    if (titlePrimaryCat && titlePrimaryCat.slug !== targetCat.slug) {
+      return false;
+    }
+
+    const restText = stripBrandMentions([post.summary || '', post.keywords || ''].join(' ').normalize('NFC'));
+    return targetCat.pattern.test(restText);
   }
 
   // Fallback for any custom category slug not in BLOG_CATEGORIES
   if (postExplicitSlug && postExplicitSlug === reqSlug) return true;
   const textSlug = slugify(
-    [post.title || '', post.slug || '', post.keywords || '', post.summary || ''].join(' ')
+    stripBrandMentions([post.title || '', post.slug || '', post.keywords || '', post.summary || ''].join(' '))
   );
   return textSlug.includes(reqSlug);
 }
@@ -175,11 +192,16 @@ export function detectBlogCategory(post: BlogNicheInput): { slug: string; name: 
   const explicit = resolveBlogCategory(post.category);
   if (explicit) return { slug: explicit.slug, name: explicit.name };
 
-  const text = [post.title || '', post.slug || '', post.keywords || '', post.summary || '']
-    .join(' ')
-    .normalize('NFC');
+  const titleAndSlug = stripBrandMentions([post.title || '', post.slug || ''].join(' ').normalize('NFC'));
   for (const cat of BLOG_CATEGORIES) {
-    if (cat.pattern.test(text)) {
+    if (cat.pattern.test(titleAndSlug)) {
+      return { slug: cat.slug, name: cat.name };
+    }
+  }
+
+  const restText = stripBrandMentions([post.keywords || '', post.summary || ''].join(' ').normalize('NFC'));
+  for (const cat of BLOG_CATEGORIES) {
+    if (cat.pattern.test(restText)) {
       return { slug: cat.slug, name: cat.name };
     }
   }

@@ -113,12 +113,24 @@ describe('matchesBlogCategory', () => {
     expect(detectBlogCategory(hairSpaPost).name).toBe('Gội Đầu Dưỡng Sinh');
     expect(detectBlogCategory(skinPost).name).toBe('Chăm Sóc Da');
   });
+  it('does not misclassify hair-wash posts mentioning "Min Nail & Hair" as cham-soc-mong', () => {
+    const goiWithBrand = {
+      title: 'Gội Đầu Dưỡng Sinh Giúp Ngủ Ngon Tại Thủ Đức',
+      slug: 'goi-dau-duong-sinh-giup-ngu-ngon-tai-thu-duc-min-nail-hair',
+      summary: 'Gội đầu dưỡng sinh tại Thủ Đức giúp thư giãn. Trải nghiệm ngay tại Min Nail & Hair!',
+      keywords: 'gội đầu dưỡng sinh, Min Nail & Hair',
+    };
+    expect(matchesBlogCategory(goiWithBrand, 'duong-sinh')).toBe(true);
+    expect(matchesBlogCategory(goiWithBrand, 'cham-soc-mong')).toBe(false);
+    expect(detectBlogCategory(goiWithBrand).name).toBe('Gội Đầu Dưỡng Sinh');
+  });
 });
 
 describe('cleanBlogTitle', () => {
   it('strips accidental trailing brand suffixes with or without &', () => {
     expect(cleanBlogTitle('Bài viết hay - Min Nail & Hair')).toBe('Bài viết hay');
     expect(cleanBlogTitle('Bài viết hay - Min Nail  Hair')).toBe('Bài viết hay');
+    expect(cleanBlogTitle('Bài viết hay - Min Nail & Ha')).toBe('Bài viết hay');
     expect(cleanBlogTitle('Bài viết hay | Spa Min')).toBe('Bài viết hay');
   });
 });
