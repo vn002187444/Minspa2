@@ -218,6 +218,17 @@ import { detectArticleSection } from '@/lib/seo';
 
 export const revalidate = 60; // Revalidate every minute
 
+export async function generateStaticParams() {
+  try {
+    const { posts } = await getBlogPosts(1, 30);
+    return posts
+      .filter((p: any) => p?.slug)
+      .map((p: any) => ({ slug: String(p.slug) }));
+  } catch {
+    return [];
+  }
+}
+
 interface Props {
   params: Promise<{ slug: string }>;
 }
