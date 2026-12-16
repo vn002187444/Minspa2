@@ -35,29 +35,41 @@ export async function proxy(request: NextRequest) {
   const firstSeg = pathname.split("/")[1];
   const hasLocalePrefix = LOCALES.includes(firstSeg);
   let localeFromPath: string | null = null;
+  let strippedPath = pathname;
   let rewriteUrl: URL | null = null;
   if (hasLocalePrefix) {
     localeFromPath = firstSeg;
     // Strip locale prefix for internal routing (keep distinct URL in browser via rewrite)
-    const stripped = pathname.replace(`/${firstSeg}`, "") || "/";
-    rewriteUrl = new URL(stripped + request.nextUrl.search, request.url);
+    strippedPath = pathname.replace(`/${firstSeg}`, "") || "/";
+    rewriteUrl = new URL(strippedPath + request.nextUrl.search, request.url);
   } else if (pathname === "/" || pathname === "") {
     // x-default -> canonical vi, redirect to /vi for hreflang clarity (keep root also accessible)
     // Do not force redirect for bots that request root, but set header
   }
 
+  const requestHeaders = new Headers(request.headers);
   let response: NextResponse;
   if (rewriteUrl) {
-    response = NextResponse.rewrite(rewriteUrl);
+    requestHeaders.set("x-locale", localeFromPath!);
+    requestHeaders.set("x-locale-path", pathname);
+    requestHeaders.set("x-has-locale-prefix", "1");
+    response = NextResponse.rewrite(rewriteUrl, { request: { headers: requestHeaders } });
     // Persist locale to cookie for next requests / layout
     response.cookies.set("locale", localeFromPath!, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
     response.headers.set("x-locale", localeFromPath!);
     response.headers.set("x-locale-path", pathname);
+    response.headers.set("x-has-locale-prefix", "1");
+    if (localeFromPath !== "vi" && strippedPath.startsWith("/blog")) {
+      response.headers.set("X-Robots-Tag", "noindex, follow");
+    }
   } else {
-    response = NextResponse.next();
     // If no prefix, ensure locale cookie exists; layout will fallback to DEFAULT_LOCALE
     const cookieLocale = request.cookies.get("locale")?.value;
     const lang = cookieLocale && LANGUAGES[cookieLocale] ? cookieLocale : DEFAULT_LOCALE;
+    requestHeaders.set("x-locale", lang);
+    requestHeaders.delete("x-locale-path");
+    requestHeaders.delete("x-has-locale-prefix");
+    response = NextResponse.next({ request: { headers: requestHeaders } });
     response.headers.set("x-locale", lang);
   }
   if (isPreviewHost) response.headers.set("X-Robots-Tag", "noindex, nofollow");

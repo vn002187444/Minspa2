@@ -6,6 +6,14 @@ export const OFF_NICHE_BLOCK_REGEX =
 export const BEAUTY_SPA_POSITIVE_REGEX =
   /(spa|nail|móng|tóc|gội|dưỡng sinh|massage|chăm sóc da|da mặt|mụn|nám|tàn nhang|trẻ hóa|làm đẹp|nối mi|phun xăm|triệt lông|thư giãn|cổ vai gáy|facial|skincare|beauty|wellness|hair|manicure|pedicure|collagen|serum|mỹ phẩm|chà gót|cắt da|sơn gel|ombre|peel|laser|thảo dược|chăm sóc|thẩm mỹ|salon|bảng giá|liệu trình|min\s*spa|min\s*nail)/i;
 
+export const BROKEN_VI_SLUG_REGEX =
+  /(^|-)(goi-au|thu-uc|ia-chi|ang-cap|lam-ep|on-au|ben-ep|inh-a|oc-la|ia-iem)(-|$)/;
+
+export function isBrokenViSlug(slug: string | null | undefined): boolean {
+  if (!slug) return false;
+  return BROKEN_VI_SLUG_REGEX.test(slug.trim().toLowerCase());
+}
+
 export interface BlogNicheInput {
   title?: string | null;
   slug?: string | null;

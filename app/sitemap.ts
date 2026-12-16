@@ -4,7 +4,7 @@ import { getBaseUrl } from '@/lib/env';
 import { logger } from '@/lib/logger';
 import { slugify } from '@/lib/slugify';
 import { LANGUAGES, DEFAULT_LOCALE } from '@/lib/i18n/config';
-import { isBeautyNichePost } from '@/lib/blog-niche';
+import { isBeautyNichePost, isBrokenViSlug } from '@/lib/blog-niche';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,6 +81,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       if (!isBeautyNichePost(post)) continue;
       const slug = String(post.slug || '').trim();
       if (!slug || /\s/.test(slug)) continue;
+      if (isBrokenViSlug(slug)) continue;
       const url = `${baseUrl}/blog/${slug}`;
       try {
         new URL(url);
@@ -94,7 +95,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           : new Date().toISOString(),
         changeFrequency: 'weekly',
         priority: 0.7,
-        alternates: withHreflang(url),
       });
     }
 

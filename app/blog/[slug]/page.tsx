@@ -5,6 +5,7 @@ import ShareButton from './ShareButton';
 import { notFound } from 'next/navigation';
 import { sanitizeHtml } from '@/lib/sanitize';
 import { cleanBlogTitle, formatSeoTitle } from '@/lib/utils';
+import { isBrokenViSlug } from '@/lib/blog-niche';
 
 function stripMarkdownFences(raw: string): string {
   if (!raw) return '';
@@ -243,6 +244,14 @@ export async function generateMetadata({ params }: Props) {
     notFound();
   }
 
+  // Preserve ISR (`revalidate = 60`): non-vi locale prefixes already get `X-Robots-Tag: noindex, follow`
+  // from `proxy.ts` without forcing dynamic `headers()` rendering on every blog detail request.
+  const isThinOrBroken =
+    !post.content ||
+    post.content.trim().length < 600 ||
+    isBrokenViSlug(resolvedParams.slug);
+  const robots = isThinOrBroken ? { index: false, follow: true } : undefined;
+
   const seoTitle = formatSeoTitle(post.title);
   const ogImage = post.image_url || `${baseUrl}/icons/icon-512.png`;
   const keywordsArr = post.keywords
@@ -253,6 +262,7 @@ export async function generateMetadata({ params }: Props) {
     title: seoTitle,
     description: post.summary || 'Cẩm nang thông tin chăm sóc cơ thể tại Min Nail & Hair',
     alternates: { canonical: `${baseUrl}/blog/${resolvedParams.slug}` },
+    ...(robots ? { robots } : {}),
     keywords: keywordsArr.length > 0 ? keywordsArr.join(', ') : undefined,
     openGraph: {
       type: "article",
