@@ -4,7 +4,7 @@ import { getBlogPostBySlug, getBlogPosts } from '../actions';
 import ShareButton from './ShareButton';
 import { notFound } from 'next/navigation';
 import { sanitizeHtml } from '@/lib/sanitize';
-import { cleanBlogTitle } from '@/lib/utils';
+import { cleanBlogTitle, formatSeoTitle } from '@/lib/utils';
 
 function stripMarkdownFences(raw: string): string {
   if (!raw) return '';
@@ -229,20 +229,17 @@ export async function generateMetadata({ params }: Props) {
   const baseUrl = getBaseUrl();
 
   if (!post) {
-    return {
-      title: "Không tìm thấy bài viết | Min Nail & Hair",
-      description: "Bài viết không khả dụng hoặc đã bị gỡ.",
-      robots: { index: false },
-    };
+    notFound();
   }
 
+  const seoTitle = formatSeoTitle(post.title);
   const ogImage = post.image_url || `${baseUrl}/icons/icon-512.png`;
   const keywordsArr = post.keywords
     ? post.keywords.split(',').map((k: string) => k.trim()).filter(Boolean)
     : [];
 
   return {
-    title: `${post.title} - Min Nail & Hair`,
+    title: seoTitle,
     description: post.summary || 'Cẩm nang thông tin chăm sóc cơ thể tại Min Nail & Hair',
     alternates: { canonical: `${baseUrl}/blog/${resolvedParams.slug}` },
     keywords: keywordsArr.length > 0 ? keywordsArr.join(', ') : undefined,
@@ -250,7 +247,7 @@ export async function generateMetadata({ params }: Props) {
       type: "article",
       locale: "vi_VN",
       siteName: "Min Nail & Hair",
-      title: `${post.title} - Min Nail & Hair`,
+      title: seoTitle,
       description: post.summary || 'Cẩm nang thông tin chăm sóc cơ thể tại Min Nail & Hair',
       url: `${baseUrl}/blog/${resolvedParams.slug}`,
       images: [{ url: ogImage, width: 1200, height: 630, alt: post.image_alt || post.title }],
@@ -261,7 +258,7 @@ export async function generateMetadata({ params }: Props) {
     },
     twitter: {
       card: "summary_large_image",
-      title: `${post.title} - Min Nail & Hair`,
+      title: seoTitle,
       description: post.summary || 'Cẩm nang thông tin chăm sóc cơ thể tại Min Nail & Hair',
       images: [{ url: ogImage, alt: post.image_alt || post.title }],
     },

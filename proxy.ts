@@ -4,8 +4,21 @@ import { DEFAULT_LOCALE, LANGUAGES } from "@/lib/i18n/config";
 
 const LOCALES = Object.keys(LANGUAGES); // vi, en, ko, zh-CN, ja, th, fr, de, es
 const CANONICAL_HOST = "spa.minds.io.vn";
+const BLOCKED_SCRAPER_REGEX =
+  /Reflectionbot|Bytespider|PetalBot|Amazonbot|SemrushBot|AhrefsBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|MegaIndex|SerpstatBot/i;
 
 export async function proxy(request: NextRequest) {
+  const userAgent = request.headers.get("user-agent") || "";
+  if (BLOCKED_SCRAPER_REGEX.test(userAgent)) {
+    return new NextResponse("Access Forbidden: Aggressive scraper bot blocked.", {
+      status: 403,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
+  }
+
   // Domain canonical: redirect alternate hosts -> spa.minds.io.vn (308)
   const host = request.headers.get("host") || "";
   const isAltHost = host.includes("min-nail-hair") || host.includes("minnailhair") || host === "minhair.vercel.app";

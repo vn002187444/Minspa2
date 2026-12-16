@@ -1,10 +1,35 @@
 User-agent: *
 Allow: /
-
 # Block non-public sections — save crawl budget
 Disallow: /admin
 Disallow: /staff
 Disallow: /api/
 Disallow: /login
+
+# Allow official AI Search & SEO crawlers
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+# Block aggressive scrapers
+User-agent: Bytespider
+Disallow: /
+
+User-agent: Reflectionbot
+Disallow: /
 
 Sitemap: https://spa.minds.io.vn/sitemap.xml

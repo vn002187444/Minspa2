@@ -41,3 +41,26 @@ export function cleanBlogTitle(title: string): string {
     .replace(/\s*\|\s*$/, '')
     .trim()
 }
+
+/**
+ * Formats an SEO <title> within maxLen (default 60 chars) on a clean word boundary,
+ * only appending the brand suffix when it fits within budget.
+ */
+export function formatSeoTitle(
+  rawTitle: string,
+  brandSuffix = 'Min Nail & Hair',
+  maxLen = 60,
+): string {
+  const cleaned = cleanBlogTitle(rawTitle)
+  if (!cleaned) return brandSuffix
+  const withBrand = `${cleaned} - ${brandSuffix}`
+  if (withBrand.length <= maxLen) return withBrand
+  if (cleaned.length <= maxLen) return cleaned
+
+  const sliced = cleaned.slice(0, maxLen)
+  const lastSpace = sliced.lastIndexOf(' ')
+  const base = (lastSpace >= Math.floor(maxLen * 0.5) ? sliced.slice(0, lastSpace) : sliced)
+    .replace(/[,:;|\-–—\s]+$/, '')
+    .trim()
+  return base || sliced.trim()
+}

@@ -3,6 +3,7 @@ import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { createAnonClient } from '@/utils/supabase/server';
+import { formatSeoTitle } from '@/lib/utils';
 import { Clock, ArrowLeft, Calendar, Phone, Star, CheckCircle2 } from 'lucide-react';
 import BottomNavigation from '@/components/BottomNavigation';
 
@@ -61,9 +62,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const service = await getServiceBySlug(slug);
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://spa.minds.io.vn';
   if (!service) {
-    return { title: 'Không tìm thấy dịch vụ | Min Nail & Hair' };
+    notFound();
   }
-  const title = `${service.name} Thủ Đức | Min Nail & Hair`;
+  const title = formatSeoTitle(`${service.name} Thủ Đức`, 'Min Nail & Hair', 60);
   const desc = (service.description || `Dịch vụ ${service.name} chuyên nghiệp tại Min Nail & Hair Lavita Charm Thủ Đức.`).slice(0, 155);
   const url = `${baseUrl}/dich-vu/${slugify(service.name)}`;
   const ogImage = service.image_url || `${baseUrl}/icons/icon-512.png`;
