@@ -29,6 +29,8 @@ const BottomNavigation = dynamic(() => import('@/components/BottomNavigation'), 
 const BookingCalendar = dynamic(() => import('@/components/BookingCalendar'), { ssr: false });
 const BookingMascotGuide = dynamic(() => import('@/components/BookingMascotGuide'), { ssr: false });
 const GlobalSearch = dynamic(() => import('@/components/GlobalSearch'), { ssr: false });
+const StickyBookingSummary = dynamic(() => import('@/components/booking/StickyBookingSummary'), { ssr: false });
+const WaitlistModal = dynamic(() => import('@/components/booking/WaitlistModal'), { ssr: false });
 
 const CACHE_HISTORY_PREFIX = 'min_salon_cust_';
 const CACHE_PACKAGES_PREFIX = 'min_salon_pkg_';
@@ -65,6 +67,8 @@ export default function BookingPage() {
   const [step, setStep] = useState(1);
   const [countdown, setCountdown] = useState(5);
   
+  const [showWaitlistModal, setShowWaitlistModal] = useState(false);
+
   // Step 1: Customer Info
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
@@ -1240,6 +1244,23 @@ className={`snap-start shrink-0 px-3.5 py-2.5 rounded-full text-[11px] font-semi
         </div>
       )}
 
+      <StickyBookingSummary
+        serviceNames={selectedItemsData.map((s) => s.name)}
+        totalMinutes={selectedItemsData.reduce((sum, s) => sum + (Number((s as any).duration) || 30), 0)}
+        finalTotal={finalTotal}
+        selectedDate={date}
+        selectedTime={time}
+        onOpenWaitlist={() => setShowWaitlistModal(true)}
+      />
+      <WaitlistModal
+        isOpen={showWaitlistModal}
+        onClose={() => setShowWaitlistModal(false)}
+        defaultName={name}
+        defaultPhone={phone}
+        defaultDate={date || format(new Date(), 'yyyy-MM-dd')}
+        defaultTime={time || '10:00'}
+        serviceIds={selectedServices}
+      />
       <BottomNavigation />
       <LoadingOverlay isVisible={isSubmitting} message="Đang gửi lịch hẹn..." />
     </div>

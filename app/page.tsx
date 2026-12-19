@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import FooterNewsletterForm from '@/components/FooterNewsletterForm';
 import Image from 'next/image';
 import { Suspense } from 'react';
 
@@ -304,7 +305,7 @@ export default async function Home() {
             </div>
              <h2 className="text-lg md:text-xl 4k:text-2xl font-display font-medium text-amber-100 group-hover:text-amber-250 transition-colors">Bắt số điện thoại - Nhận đề xuất dịch vụ cá nhân hóa tức thì!</h2>
             <p className="text-xs md:text-sm 4k:text-base text-gray-300 max-w-xl 4k:max-w-2xl">
-              Khi khách hàng nhập Số điện thoại, trợ lý ảo thông minh chạy bằng khu học máy **Gemini AI** sẽ tự động nhận diện lịch sử dùng dịch vụ cũ để chào đón và đề xuất dịch vụ phù hợp hoàn hảo nhất cho ngày hôm nay.
+              Khi khách hàng nhập Số điện thoại, trợ lý ảo thông minh chạy bằng <strong>Gemini AI</strong> sẽ tự động nhận diện lịch sử dùng dịch vụ cũ để chào đón và đề xuất dịch vụ phù hợp hoàn hảo nhất cho ngày hôm nay.
             </p>
           </div>
           <Link 
@@ -772,23 +773,7 @@ export default async function Home() {
               <p className="text-xs text-gray-300 font-medium leading-relaxed">
                 Đăng ký để nhận thông tin về các gói liệu trình khuyến mãi, sự kiện đặc biệt và mẹo làm đẹp hàng tuần của Min.
               </p>
-              <div className="relative flex items-center rounded-xl bg-white/5 border border-white/10 p-1 focus-within:ring-2 focus-within:ring-[#8D6E53] focus-within:border-transparent transition-all">
-                <input
-                  id="newsletter-email"
-                  name="email"
-                  type="email"
-                  placeholder="Địa chỉ Email của bạn..."
-                  className="w-full pl-3 pr-2 py-2 bg-transparent border-none outline-none text-xs text-white placeholder-gray-500"
-                />
-                <button
-                  type="button"
-                  className="bg-[#8D6E53] hover:bg-[#5C4033] text-white p-2 rounded-lg transition-colors cursor-pointer shrink-0"
-                  title="Đăng ký"
-                  aria-label="Đăng ký"
-                >
-                  <ArrowUpRight className="w-4 h-4" />
-                </button>
-              </div>
+              <FooterNewsletterForm />
             </div>
           </div>
 
@@ -801,7 +786,7 @@ export default async function Home() {
               <span className="text-gray-700">|</span>
               <a href="/water-sort.html" className="hover:text-gray-400 transition-colors opacity-40 hover:opacity-100 text-[11px]" title="Water Sort - Game giải đố thư giãn">Game</a>
               <span className="text-gray-700">|</span>
-              <a href="#" className="hover:text-gray-400 transition-colors">Chính sách bảo mật</a>
+              <Link href="/privacy" className="hover:text-gray-400 transition-colors">Chính sách bảo mật</Link>
             </div>
           </div>
         </div>

@@ -7,7 +7,7 @@ import { logger } from "@/lib/logger";
 import { PayrollRecord, PayrollSummary, UpdatePayrollAdjustmentInput } from "@/types/payroll";
 
 const DEFAULT_BASE_SALARY = 5000000; // 5,000,000 VND standard base salary
-const COMMISSION_RATE = 0.20; // 20% on completed orders
+const FALLBACK_COMMISSION_RATE = 0.15; // Synced with seo_settings.default_commission_percent (15%)
 
 export async function calculateAndSaveMonthlyPayroll(month: number, year: number): Promise<{ success: boolean; count?: number; error?: string }> {
   try {
@@ -35,10 +35,21 @@ export async function calculateAndSaveMonthlyPayroll(month: number, year: number
     const endOfMonth = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999)).toISOString();
     const datePrefix = `${year}-${month.toString().padStart(2, '0')}`;
 
-    // 2. Fetch completed appointments for this month
+    // 1b. Read configured default commission rate from seo_settings
+    const { data: seoCfg } = await supabase
+      .from('seo_settings')
+      .select('default_commission_percent')
+      .eq('id', 1)
+      .maybeSingle();
+    const commissionRate =
+      seoCfg?.default_commission_percent !== undefined && seoCfg?.default_commission_percent !== null
+        ? Math.min(1, Math.max(0, Number(seoCfg.default_commission_percent) / 100))
+        : FALLBACK_COMMISSION_RATE;
+
+    // 2. Fetch completed appointments for this month (uses real schema column total_amount)
     const { data: completedAppts, error: apptError } = await supabase
       .from('appointments')
-      .select('id, staff_id, total_price, start_time, tip_amount')
+      .select('id, staff_id, total_amount, start_time, tip_amount')
       .eq('status', 'COMPLETED')
       .gte('start_time', startOfMonth)
       .lte('start_time', endOfMonth);
@@ -77,8 +88,8 @@ export async function calculateAndSaveMonthlyPayroll(month: number, year: number
       const completedOrders = staffAppts.length;
 
       // Sum service total for commission
-      const totalRevenue = staffAppts.reduce((sum, a) => sum + (Number(a.total_price) || 0), 0);
-      const commissionAmount = Math.round(totalRevenue * COMMISSION_RATE);
+      const totalRevenue = staffAppts.reduce((sum, a) => sum + (Number(a.total_amount) || 0), 0);
+      const commissionAmount = Math.round(totalRevenue * commissionRate);
 
       // Sum tips
       const tipAmount = staffAppts.reduce((sum, a) => sum + (Number(a.tip_amount) || 0), 0);
@@ -105,7 +116,7 @@ export async function calculateAndSaveMonthlyPayroll(month: number, year: number
         month,
         year,
         base_salary: baseSalary,
-        commission_rate: COMMISSION_RATE,
+        commission_rate: commissionRate,
         commission_amount: commissionAmount,
         tip_amount: tipAmount,
         bonus_amount: bonusAmount,

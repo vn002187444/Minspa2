@@ -147,3 +147,9 @@ Recommended: Vercel
 ## License
 
 Private — Min Nail & Hair
+
+
+## Quality & Security Gates (Synced 19/12/2026)
+- **Production URL**: `https://spa.minds.io.vn`
+- **Stack**: Next.js 16.4.3 · React 19.2.7 · TypeScript 5.9.3 · Tailwind CSS 3.4.1 · Supabase (`pg_cron`, `pg_net`, `pgmq`, Realtime)
+- **CI**: Strict ESLint + TypeScript + Vitest + Gitleaks + Post-Deploy Playwright E2E Smoke (`375x812` & `1440x900`).

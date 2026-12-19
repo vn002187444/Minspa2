@@ -32,42 +32,63 @@ export const viewport: Viewport = {
 };
 
 export async function generateMetadata(): Promise<Metadata> {
-  const baseUrl = getBaseUrl();
+  const baseUrl = getBaseUrl().replace(/\/+$/, '');
+  const { headers } = await import('next/headers');
+  const hdrs = await headers();
+  const locale = hdrs.get('x-locale') || DEFAULT_LOCALE;
+  const hasLocalePrefix = hdrs.get('x-has-locale-prefix') === '1';
+  const isEnglish = locale === 'en';
+  const canonicalUrl = hasLocalePrefix ? `${baseUrl}/${locale}` : baseUrl;
+
   const languages: Record<string, string> = {};
   for (const loc of Object.keys(LANGUAGES)) {
     languages[loc] = `${baseUrl}/${loc}`;
   }
   languages['x-default'] = `${baseUrl}/vi`;
+
+  const defaultTitle = isEnglish
+    ? "Min Nail & Hair Salon — Herbal Head Spa & Nail Studio in Thu Duc"
+    : "Min Nail & Hair - Salon Booking";
+  const defaultDesc = isEnglish
+    ? "Book herbal head spa, nail art, and premium hair care appointments online at Min Nail & Hair Salon in Thu Duc, Ho Chi Minh City."
+    : "Ứng dụng đặt lịch Gội dưỡng sinh & Nail chuyên nghiệp tại Thủ Đức";
+  const ogImg = `${baseUrl}/og-default.png`;
+
   const defaultMeta: Metadata = {
     metadataBase: new URL(baseUrl),
-    title: "Min Nail & Hair - Salon Booking",
-    description: "Ứng dụng đặt lịch Gội dưỡng sinh & Nail chuyên nghiệp tại Thủ Đức",
+    title: defaultTitle,
+    description: defaultDesc,
     manifest: "/manifest.json",
-    alternates: { canonical: baseUrl, languages },
+    alternates: { canonical: canonicalUrl, languages },
     icons: { apple: { url: "/icons/icon-192.png", sizes: "192x192" } },
     verification: { google: "5-bbSHXym4o0TiGGyyXltU9Wr3B9SqPa4gqeeTREh-o" },
     openGraph: {
       type: "website",
-      locale: "vi_VN",
+      locale: isEnglish ? "en_US" : "vi_VN",
       siteName: "Min Nail & Hair",
-      title: "Min Nail & Hair - Salon Booking",
-      description: "Ứng dụng đặt lịch Gội dưỡng sinh & Nail chuyên nghiệp tại Thủ Đức",
-      url: baseUrl,
-      images: [{ url: `${baseUrl}/og-default.svg`, width: 1200, height: 630, alt: "Min Nail & Hair - Salon làm đẹp tại Thủ Đức" }],
+      title: defaultTitle,
+      description: defaultDesc,
+      url: canonicalUrl,
+      images: [{ url: ogImg, width: 1200, height: 630, alt: defaultTitle }],
     },
     twitter: {
       card: "summary_large_image",
-      title: "Min Nail & Hair - Salon Booking",
-      description: "Ứng dụng đặt lịch Gội dưỡng sinh & Nail chuyên nghiệp tại Thủ Đức",
-      images: [{ url: `${baseUrl}/og-default.svg`, alt: "Min Nail & Hair - Salon làm đẹp tại Thủ Đức" }],
+      title: defaultTitle,
+      description: defaultDesc,
+      images: [{ url: ogImg, alt: defaultTitle }],
     },
     appleWebApp: { capable: true, statusBarStyle: "default", title: "Min Salon" },
     robots: { index: true, follow: true },
   };
 
+  if (isEnglish) {
+    return defaultMeta;
+  }
+
   try {
     const seo = await getSeoSettings();
     if (seo?.page_title) {
+      const safeOg = seo.og_image_url && !seo.og_image_url.endsWith('.svg') ? seo.og_image_url : ogImg;
       const result: Metadata = {
         ...defaultMeta,
         title: seo.page_title || defaultMeta.title,
@@ -77,16 +98,16 @@ export async function generateMetadata(): Promise<Metadata> {
           type: "website",
           locale: "vi_VN",
           siteName: "Min Nail & Hair",
-          title: seo.page_title || "Min Nail & Hair - Salon Booking",
-          description: seo.meta_description || "Ứng dụng đặt lịch Gội dưỡng sinh & Nail chuyên nghiệp tại Thủ Đức",
-          url: baseUrl,
-          images: [{ url: seo.og_image_url || `${baseUrl}/og-default.svg`, width: 1200, height: 630, alt: seo.page_title || "Min Nail & Hair" }],
+          title: seo.page_title || defaultTitle,
+          description: seo.meta_description || defaultDesc,
+          url: canonicalUrl,
+          images: [{ url: safeOg, width: 1200, height: 630, alt: seo.page_title || "Min Nail & Hair" }],
         },
         twitter: {
           card: "summary_large_image",
-          title: seo.page_title || "Min Nail & Hair - Salon Booking",
-          description: seo.meta_description || "Ứng dụng đặt lịch Gội dưỡng sinh & Nail chuyên nghiệp tại Thủ Đức",
-          images: [{ url: seo.og_image_url || `${baseUrl}/og-default.svg`, alt: seo.page_title || "Min Nail & Hair" }],
+          title: seo.page_title || defaultTitle,
+          description: seo.meta_description || defaultDesc,
+          images: [{ url: safeOg, alt: seo.page_title || "Min Nail & Hair" }],
         },
       };
       return result;

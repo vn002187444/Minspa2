@@ -17,14 +17,7 @@ export async function POST(req: Request) {
 
     const tasks = [];
 
-    if (customerId) {
-      tasks.push(enqueueTask({
-        type: 'payment_notification',
-        payload: { customerId, staffId, appointmentId, customerName, commission, discountedTotal, appointmentDate, appointmentTime },
-      }));
-    }
-
-    if (staffId) {
+    if (customerId || staffId) {
       tasks.push(enqueueTask({
         type: 'payment_notification',
         payload: { customerId, staffId, appointmentId, customerName, commission, discountedTotal, appointmentDate, appointmentTime },

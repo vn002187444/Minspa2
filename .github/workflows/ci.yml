@@ -9,11 +9,12 @@ on:
     branches: [main, develop, v3-dev]
   pull_request:
     branches: [main, develop, v3-dev]
+  workflow_dispatch:
 
 jobs:
   quality:
     name: Lint & TypeScript
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,15 +22,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --legacy-peer-deps
-      - name: Audit (non-blocking - xlsx known high)
-        run: npm audit --audit-level=high || echo "audit warnings present (xlsx) - non-blocking"
-        continue-on-error: true
-      - run: npx tsc --noEmit
-      - run: npm run lint -- --max-warnings=50 || npx next lint || echo "lint warnings"
+      - name: Security Audit (critical gate)
+        run: npm audit --audit-level=critical
+      - name: TypeScript Check
+        run: npx tsc --noEmit
+      - name: ESLint Strict Check
+        run: npm run lint -- --max-warnings=50
 
   test:
-    name: Test
-    runs-on: ubuntu-latest
+    name: Unit Tests (Vitest)
+    runs-on: ubuntu-24.04
     needs: quality
     steps:
       - uses: actions/checkout@v4
@@ -42,7 +44,7 @@ jobs:
 
   security:
     name: Secret Scanning
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,10 +53,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-
   build:
-    name: Build
-    runs-on: ubuntu-latest
+    name: Production Build
+    runs-on: ubuntu-24.04
     needs: test
     env:
       JWT_SECRET: ci-dummy-jwt-secret-for-build-only-32chars-long
@@ -70,17 +71,26 @@ jobs:
           cache: npm
       - run: npm ci --legacy-peer-deps
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: .next
 
-  deploy:
-    name: Deploy to Vercel
-    runs-on: ubuntu-latest
+  e2e-smoke:
+    name: Post-Deploy Playwright E2E Smoke (375px & 1440px)
+    runs-on: ubuntu-24.04
     needs: build
-    # Disabled: Vercel native GitHub integration already auto-deploys on push to main.
-    # Keep job as placeholder but skip execution to avoid "Project name" 400 error when VERCEL_ORG_ID not set.
-    if: false
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    env:
+      BASE_URL: https://spa.minds.io.vn
     steps:
       - uses: actions/checkout@v4
-      - run: npx vercel --prod --token=${{ secrets.VERCEL_TOKEN }} --yes
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install isolated Playwright in /tmp/pw-smoke
+        run: |
+          mkdir -p /tmp/pw-smoke
+          cd /tmp/pw-smoke
+          npm init -y >/dev/null
+          npm install --no-save playwright
+          npx playwright install chromium --with-deps
+      - name: Run Live E2E Smoke Audit (Mobile 375x812 & Desktop 1440x900)
+        run: |
+          NODE_PATH=/tmp/pw-smoke/node_modules node scripts/e2e-smoke.mjs

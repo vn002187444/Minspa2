@@ -2,14 +2,13 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { sendPushNotification } from '@/utils/push';
 import { format } from 'date-fns';
+import { verifyBearerAuth } from '@/lib/autoseo-partner';
 
 export const maxDuration = 10;
 
 export async function GET(req: Request) {
-  // Auth: either Vercel Cron secret hoặc Supabase pg_cron internal call
-  const authHeader = req.headers.get('authorization') || '';
-  const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  // Fail-closed constant-time Bearer token verification (Vercel Cron or Supabase Vault pg_cron)
+  if (!verifyBearerAuth(req.headers.get('authorization'), process.env.CRON_SECRET || '')) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

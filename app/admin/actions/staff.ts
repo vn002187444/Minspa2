@@ -106,18 +106,20 @@ export async function resetStaffPassword(staffId: string) {
   if (!session || (session.user.role !== 'ADMIN' && session.user.role !== 'MANAGER')) {
     throw new Error('Unauthorized');
   }
+  const { randomBytes } = await import('node:crypto');
+  const tempPassword = `Min@${randomBytes(6).toString('base64url')}`;
   const supabase = await createClient();
-  const hashedResetPw = await hashPassword('123456');
+  const hashedResetPw = await hashPassword(tempPassword);
   const { error } = await supabase.from('users').update({
     password_hash: hashedResetPw
   }).eq('id', staffId);
 
   if (!error) {
     const { data: user } = await supabase.from('users').select('username').eq('id', staffId).single();
-    await logAuditAction(session.user.id, "RESET_PASSWORD", `Reset mật khẩu nhân viên: ${user?.username || staffId}`);
+    await logAuditAction(session.user.id, "RESET_PASSWORD", `Reset mật khẩu nhân viên (random one-time): ${user?.username || staffId}`);
   }
 
-  return { success: !error, error: error?.message };
+  return { success: !error, tempPassword: error ? undefined : tempPassword, error: error?.message };
 }
 
 export async function getStaffDetail(staffId: string, startDateStr?: string, endDateStr?: string) {

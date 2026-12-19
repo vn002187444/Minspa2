@@ -211,10 +211,15 @@ export default function TabDashboard() {
     if (typeof window === 'undefined') return;
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return;
 
+    let cancelled = false;
+    let supabaseClient: any = null;
+    let channel: any = null;
+
     import('@/utils/supabase/client').then(async ({ createClient }) => {
-      const supabase = createClient();
- 
-      const channel: any = supabase
+      if (cancelled) return;
+      supabaseClient = createClient();
+
+      channel = supabaseClient
         .channel('dashboard_updates')
         .on(
           'postgres_changes',
@@ -244,19 +249,23 @@ export default function TabDashboard() {
             }
           }
         );
- 
+
       try {
         const { safeSubscribe } = await import('@/lib/realtime');
-        await safeSubscribe(channel);
+        if (!cancelled) {
+          await safeSubscribe(channel);
+        }
       } catch (e) {
         console.warn('[Realtime] dashboard subscription failed:', e);
       }
-
-
-      return () => {
-        supabase.removeChannel(channel);
-      };
     }).catch(e => logger.error('[Realtime] Failed to subscribe to dashboard updates', e));
+
+    return () => {
+      cancelled = true;
+      if (channel && supabaseClient) {
+        supabaseClient.removeChannel(channel);
+      }
+    };
   }, [rangeType]);
 
   const handleCustomSearch = () => {

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { runDanceSeo } from '@/lib/auto-seo-dance'
 import { getSession } from '@/utils/auth'
+import { verifyBearerAuth } from '@/lib/autoseo-partner'
 
 async function isAuthorized(req: NextRequest): Promise<boolean> {
-  const authHeader = req.headers.get('authorization') || ''
-  if (process.env.CRON_SECRET && authHeader === `Bearer ${process.env.CRON_SECRET}`) return true
+  if (verifyBearerAuth(req.headers.get('authorization'), process.env.CRON_SECRET || '')) return true
   try { const session = await getSession(); if (session?.user?.role === 'ADMIN') return true } catch {}
   return false
 }

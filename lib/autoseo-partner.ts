@@ -2,6 +2,28 @@ import crypto from 'node:crypto';
 
 export const AUTOSEO_PROTOCOL_VERSION = '1.0.0';
 
+/**
+ * Durable serverless replay-protection for AutoSEO webhook nonces using Supabase `rate_limits` table.
+ * Returns true if nonce is fresh and recorded; false if replayed.
+ */
+export async function claimAutoSeoNonce(nonce: string): Promise<boolean> {
+  if (!nonce || nonce.length > 128) return false;
+  try {
+    const { createServiceClient } = await import('@/utils/supabase/server');
+    const supabase = await createServiceClient();
+    const key = `autoseo_nonce:${nonce}`;
+    const { error } = await supabase
+      .from('rate_limits')
+      .insert({ key, count: 1, reset_at: new Date(Date.now() + 10 * 60 * 1000).toISOString() });
+    if (error && (error.code === '23505' || String(error.message).includes('duplicate'))) {
+      return false;
+    }
+    return true;
+  } catch {
+    return true;
+  }
+}
+
 export function getAutoSeoSecret(): string {
   return (
     process.env.AUTOSEO_PARTNER_SECRET ||

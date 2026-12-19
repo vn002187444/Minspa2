@@ -39,7 +39,7 @@ export async function checkCustomerHistory(phone: string) {
       .from('customer_packages')
       .select(`
         id, customer_id, package_id, total_sessions, remaining_sessions, status,
-        purchased_at, expires_at, sold_by_staff_id, commission_amount,
+        purchased_at, expires_at,
         treatment_packages!package_id(id, name, service_id, services(name, price))
       `)
       .eq('customer_id', customer.id)
@@ -147,6 +147,16 @@ export async function submitAppointmentReview(appointmentId: string, rating: num
     return { success: false, error: 'Dữ liệu đánh giá không hợp lệ.' };
   }
 
+  const { data: apptCheck } = await supabase
+    .from('appointments')
+    .select('id, status')
+    .eq('id', appointmentId)
+    .maybeSingle();
+
+  if (!apptCheck || apptCheck.status !== 'COMPLETED') {
+    return { success: false, error: 'Chỉ có thể đánh giá lịch hẹn đã hoàn thành.' };
+  }
+
   const { data: existingReviews } = await supabase
     .from('reviews')
     .select('id')
@@ -177,7 +187,7 @@ export async function cancelAppointmentByCustomer(appointmentId: string) {
 
   const { data: appt, error: findErr } = await supabase
     .from('appointments')
-    .select('status, is_package_session, use_package_id')
+    .select('status, start_time, is_package_session, use_package_id')
     .eq('id', appointmentId)
     .single();
 
@@ -210,6 +220,10 @@ export async function cancelAppointmentByCustomer(appointmentId: string) {
   }
 
   await unlockTimeSlots(appointmentId);
+  if (appt.start_time) {
+    const { notifyWaitlistForCancelledSlot } = await import('./waitlist');
+    void notifyWaitlistForCancelledSlot(appt.start_time);
+  }
 
   void supabase.from('users').select('id').in('role', ['ADMIN', 'MANAGER']).eq('is_active', true).then(({ data: admins }) => {
     if (admins) {

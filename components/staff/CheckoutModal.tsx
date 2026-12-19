@@ -1,4 +1,5 @@
 "use client"
+import { toast } from "sonner";
 
 import { useState, useEffect } from "react"
 import { CheckCircle2, Star, ArrowRight, FileText } from "lucide-react"
@@ -198,10 +199,10 @@ export default function CheckoutModal({ appt, allServices, onClose, onComplete }
           setStep(5)
         }
       } else {
-        alert("Lỗi: " + res.error)
+        toast.error("Lỗi: " + res.error)
       }
     } catch (err: unknown) {
-      alert("Lỗi hệ thống: " + (err instanceof Error ? err.message : "Unknown error"))
+      toast.error("Lỗi hệ thống: " + (err instanceof Error ? err.message : "Unknown error"))
     } finally {
       setLoading(false)
     }

@@ -197,6 +197,7 @@ export async function getAttendanceLogs(startDate: string, endDate: string) {
 }
 
 export async function getSystemHealth() {
+  await checkAdminOrManager();
   try {
     const res = await fetch(`${getBaseUrl()}/api/health`, {
       signal: AbortSignal.timeout(5000),
@@ -244,6 +245,7 @@ export async function triggerCronJob(jobName: 'reminders' | 'marketing' | 'auto_
 }
 
 export async function getCronJobStatuses() {
+  await checkAdminOrManager();
   const supabase = await createClient();
   const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
@@ -351,7 +353,8 @@ export async function backupDatabase() {
         const v = row[c];
         if (v === null || v === undefined) return 'NULL';
         if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
-        if (typeof v === 'number') return String(v);
+        if (typeof v === 'number') return Number.isFinite(v) ? String(v) : 'NULL';
+        if (typeof v === 'object') return `'${JSON.stringify(v).replace(/'/g, "''")}'::jsonb`;
         return `'${String(v).replace(/'/g, "''")}'`;
       });
       lines.push(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${vals.join(', ')});`);

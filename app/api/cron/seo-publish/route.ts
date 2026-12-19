@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runAutoSeo } from '@/lib/auto-seo';
 import { getSession } from '@/utils/auth';
+import { verifyBearerAuth } from '@/lib/autoseo-partner';
 
 // AutoSEO cần > 10s: 2 lần gọi Gemini (timeout 12s/lần: research + viết bài)
 // + tìm ảnh + ghi blog. Vercel Hobby cho phép tối đa 60s → đặt 60.
@@ -9,11 +10,7 @@ import { getSession } from '@/utils/auth';
 export const maxDuration = 60;
 
 async function isAuthorized(req: NextRequest): Promise<boolean> {
-  const authHeader = req.headers.get('authorization') || '';
-  if (
-    process.env.CRON_SECRET &&
-    authHeader === `Bearer ${process.env.CRON_SECRET}`
-  ) return true;
+  if (verifyBearerAuth(req.headers.get('authorization'), process.env.CRON_SECRET || '')) return true;
   // Allow admin sessions (triggered from Admin UI)
   try {
     const session = await getSession();

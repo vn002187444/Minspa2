@@ -3,6 +3,15 @@ import { sendEmail } from '@/lib/notify';
 import { sendZalo } from '@/lib/notify';
 import { logger } from '@/lib/logger';
 
+function escapeHtml(input: string | null | undefined): string {
+  return String(input || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export async function runMarketingCampaign() {
   const supabase = await createClient();
 
@@ -30,7 +39,7 @@ export async function runMarketingCampaign() {
         await sendEmail({
           to: customer.email,
           subject: 'Min Nail & Hair nhớ bạn! ✨',
-          html: `<p>Chào <b>${customer.full_name}</b>, đã lâu rồi chúng tôi không gặp bạn. Tặng bạn mã giảm giá 10% cho lần hẹn tới!</p>`
+          html: `<p>Chào <b>${escapeHtml(customer.full_name)}</b>, đã lâu rồi chúng tôi không gặp bạn. Tặng bạn mã giảm giá 10% cho lần hẹn tới!</p>`
         }).catch(e => logger.error(`Marketing Email failed for ${customer.id}`, e));
       }
       if (customer.phone) {
@@ -55,7 +64,7 @@ export async function runMarketingCampaign() {
         await sendEmail({
           to: customer.email,
           subject: 'Chúc mừng sinh nhật từ Min Nail & Hair! 🎂',
-          html: `<p>Chúc mừng sinh nhật <b>${customer.full_name}</b>! Min Nail & Hair gửi tặng bạn một buổi gội dưỡng sinh miễn phí trong tháng sinh nhật này.</p>`
+          html: `<p>Chúc mừng sinh nhật <b>${escapeHtml(customer.full_name)}</b>! Min Nail & Hair gửi tặng bạn một buổi gội dưỡng sinh miễn phí trong tháng sinh nhật này.</p>`
         }).catch(e => logger.error(`Bday Email failed for ${customer.id}`, e));
       }
       if (customer.phone) {

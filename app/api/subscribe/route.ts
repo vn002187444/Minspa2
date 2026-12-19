@@ -61,13 +61,26 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      let customerQuery = supabase.from('customers').select('id, phone').eq('id', customerId);
+      let verified = false;
       if (cleanPhone) {
-        customerQuery = customerQuery.ilike('phone', `%${cleanPhone}%`);
+        const { data: customerRecord } = await supabase
+          .from('customers')
+          .select('id')
+          .eq('id', customerId)
+          .eq('phone', cleanPhone)
+          .maybeSingle();
+        verified = Boolean(customerRecord);
+      } else if (cleanBooking) {
+        const { data: apptRecord } = await supabase
+          .from('appointments')
+          .select('id')
+          .eq('id', cleanBooking)
+          .eq('customer_id', customerId)
+          .maybeSingle();
+        verified = Boolean(apptRecord);
       }
 
-      const { data: customerRecord, error: fetchErr } = await customerQuery.single();
-      if (fetchErr || !customerRecord) {
+      if (!verified) {
         return NextResponse.json(
           { error: 'Không tìm thấy hồ sơ khách hàng hoặc thông tin xác thực không khớp.' },
           { status: 403 }
@@ -79,6 +92,11 @@ export async function POST(req: NextRequest) {
         .update({ notification_token: subscription })
         .eq('id', customerId);
       if (error) resultError = error.message;
+    } else {
+      return NextResponse.json(
+        { error: 'Yêu cầu đăng nhập hoặc cung cấp customerId hợp lệ.' },
+        { status: 400 }
+      );
     }
 
     if (!resultError) {

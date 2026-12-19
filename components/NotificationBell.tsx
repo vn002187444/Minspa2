@@ -105,13 +105,14 @@ export default function NotificationBell() {
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return;
 
     let channel: any = null;
+    let supabaseClient: any = null;
     let cancelled = false;
 
     import('@/utils/supabase/client').then(async ({ createClient }) => {
-      if (cancelled) return;
-      const supabase = createClient();
+      if (cancelled || !userIdRef.current) return;
+      supabaseClient = createClient();
 
-      channel = supabase
+      channel = supabaseClient
         .channel('notifications_bell')
         .on(
           'postgres_changes',
@@ -158,10 +159,8 @@ export default function NotificationBell() {
 
     return () => {
       cancelled = true;
-      if (channel) {
-        import('@/utils/supabase/client').then(({ createClient }) => {
-          createClient().removeChannel(channel);
-        }).catch(() => {});
+      if (channel && supabaseClient) {
+        supabaseClient.removeChannel(channel);
       }
     };
   }, []);

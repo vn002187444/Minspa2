@@ -37,6 +37,9 @@ export async function DELETE(
       return NextResponse.json({ success: true, id, archived: true });
     }
 
+    if (soft.error.code !== '42703') {
+      return NextResponse.json({ success: false, error: soft.error.message }, { status: 500 });
+    }
     const hard = await supabase.from('blogs').delete().eq('id', id).select('id').maybeSingle();
     if (hard.error) {
       return NextResponse.json({ success: false, error: hard.error.message }, { status: 500 });

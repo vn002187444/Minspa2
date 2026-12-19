@@ -69,14 +69,20 @@ export const createServiceClient = async () => {
   const serviceKey =
     process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
   if (!serviceKey) {
-    console.error(
-      '[SUPABASE] SUPABASE_SERVICE_ROLE_KEY/SUPABASE_SECRET_KEY is missing — ' +
-        'falling back to ANON key. RLS will block `users`/`rate_limits` queries ' +
-        'and login will fail. Set the service key in Vercel → Project → Settings → Environment Variables.'
-    );
+    const msg =
+      '[SUPABASE] SUPABASE_SERVICE_ROLE_KEY/SUPABASE_SECRET_KEY is missing. ' +
+      'Fail-closed: refusing to fall back to ANON_KEY for privileged server operations.';
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error(msg);
+    }
+    console.warn(msg + ' (dev fallback only)');
   }
   const supabaseKey = serviceKey || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!supabaseKey) throw new Error('SUPABASE_SERVICE_ROLE_KEY or NEXT_PUBLIC_SUPABASE_ANON_KEY is missing.');
+  if (!supabaseKey) {
+    throw new Error(
+      'Neither SUPABASE_SERVICE_ROLE_KEY/SUPABASE_SECRET_KEY nor NEXT_PUBLIC_SUPABASE_ANON_KEY is set.'
+    );
+  }
   return buildClient(supabaseUrl, supabaseKey);
 };
 

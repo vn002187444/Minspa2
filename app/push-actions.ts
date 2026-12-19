@@ -33,10 +33,45 @@ export async function savePushSubscription(subscription: any) {
   }
 }
 
-// Function to save subscription for an anonymous customer booking
-export async function saveCustomerPushSubscription(customerId: string, subscription: any) {
+// Function to save subscription for a customer with ownership verification (anti-IDOR)
+export async function saveCustomerPushSubscription(
+  customerId: string,
+  subscription: any,
+  verification?: { phone?: string; bookingId?: string }
+) {
   try {
+    if (!customerId || !subscription) {
+      return { success: false, error: 'Thiếu thông tin khách hàng hoặc subscription' };
+    }
     const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    const isPrivileged = Boolean(user && ['ADMIN', 'MANAGER', 'STAFF'].includes(String((user as any).role || '').toUpperCase()));
+
+    if (!isPrivileged) {
+      const cleanPhone = (verification?.phone || '').replace(/\D/g, '');
+      const bookingId = (verification?.bookingId || '').trim();
+      if (!cleanPhone && !bookingId) {
+        return { success: false, error: 'Unauthorized: Yêu cầu xác thực số điện thoại hoặc mã lịch hẹn.' };
+      }
+      if (cleanPhone) {
+        const { data: cust } = await supabase
+          .from('customers')
+          .select('id')
+          .eq('id', customerId)
+          .eq('phone', cleanPhone)
+          .maybeSingle();
+        if (!cust) return { success: false, error: 'Forbidden: Thông tin xác thực không khớp.' };
+      } else if (bookingId) {
+        const { data: appt } = await supabase
+          .from('appointments')
+          .select('id')
+          .eq('id', bookingId)
+          .eq('customer_id', customerId)
+          .maybeSingle();
+        if (!appt) return { success: false, error: 'Forbidden: Mã lịch hẹn không khớp.' };
+      }
+    }
+
     const { error } = await supabase
       .from('customers')
       .update({ notification_token: subscription })

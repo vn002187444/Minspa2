@@ -52,9 +52,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/faq',
     '/booking',
     '/blog',
-    '/game',
-    '/solver-ios',
-    '/solver-ultimate',
+    '/privacy',
   ].map((route) => ({
     url: `${baseUrl}${route}`,
     lastModified: new Date().toISOString(),

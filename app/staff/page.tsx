@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, startTransition } from "react";
 import dynamic from "next/dynamic";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import { TIP_AMOUNTS } from "@/lib/constants";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -147,11 +147,16 @@ export default function StaffDashboard() {
 
     const staffId = data.staffId;
 
+    let cancelled = false;
+    let supabaseClient: any = null;
+    let channel: any = null;
+
     import('@/utils/supabase/client').then(async ({ createClient }) => {
-      const supabase = createClient();
- 
-      const channel: any = supabase
-        .channel('staff_appointments')
+      if (cancelled) return;
+      supabaseClient = createClient();
+
+      channel = supabaseClient
+        .channel(`staff_appointments_${staffId}`)
         .on(
           'postgres_changes',
           {
@@ -180,18 +185,23 @@ export default function StaffDashboard() {
             });
           }
         );
- 
+
       try {
         const { safeSubscribe } = await import('@/lib/realtime');
-        await safeSubscribe(channel);
+        if (!cancelled) {
+          await safeSubscribe(channel);
+        }
       } catch (e) {
         console.warn('[Realtime] staff page subscription failed:', e);
       }
- 
-      return () => {
-        supabase.removeChannel(channel);
-      };
     }).catch(e => logger.error('[Realtime] Failed to subscribe to staff appointments', e));
+
+    return () => {
+      cancelled = true;
+      if (channel && supabaseClient) {
+        supabaseClient.removeChannel(channel);
+      }
+    };
   }, [data?.staffId]);
 
   // Hook to detect newly placed random/unassigned appointments and alert staff

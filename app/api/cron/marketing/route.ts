@@ -1,13 +1,11 @@
 import { NextResponse } from 'next/server';
 import { runMarketingCampaign } from '@/lib/cron/marketing';
+import { verifyBearerAuth } from '@/lib/autoseo-partner';
 
 export async function GET(request: Request) {
   try {
-    const cronSecret = process.env.CRON_SECRET;
-    const authHeader = request.headers.get('authorization') || '';
-
-    // Fail-closed: Bắt buộc phải có CRON_SECRET và Bearer Token khớp
-    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+    // Fail-closed constant-time Bearer token verification
+    if (!verifyBearerAuth(request.headers.get('authorization'), process.env.CRON_SECRET || '')) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

@@ -79,7 +79,8 @@ export async function proxy(request: NextRequest) {
   if (session) {
     const parsed = await decrypt(session);
     if (parsed) {
-      const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      const SESSION_TTL_SEC = 7 * 24 * 60 * 60;
+      const expires = new Date(Date.now() + SESSION_TTL_SEC * 1000);
       const newSession = await encrypt({
         user: parsed.user,
         expires,
@@ -89,7 +90,7 @@ export async function proxy(request: NextRequest) {
         secure: process.env.NODE_ENV === "production",
         sameSite: "lax",
         path: "/",
-        maxAge: 30 * 24 * 60 * 60,
+        maxAge: SESSION_TTL_SEC,
       });
     }
   }

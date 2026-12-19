@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
       case 'appointments':
         const { data: appts } = await supabase
           .from('appointments')
-          .select('*, customers(full_name), users(username)')
+          .select('id, start_time, end_time, status, total_amount, tip_amount, commission_amount, is_package_session, created_at, customers(full_name), users(username)')
           .order('start_time', { ascending: false });
         
         // Flatten relations for CSV
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
       case 'customers':
         const { data: custs } = await supabase
           .from('customers')
-          .select('*')
+          .select('id, full_name, phone, email, birthday, last_booking_date, created_at')
           .order('created_at', { ascending: false });
         data = custs || [];
         exportType = 'customers';
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
       case 'services':
         const { data: svcs } = await supabase
           .from('services')
-          .select('*')
+          .select('id, name, category, price, duration, is_active, created_at')
           .order('name', { ascending: true });
         data = svcs || [];
         exportType = 'services';

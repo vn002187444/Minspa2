@@ -2,6 +2,7 @@
 
 import { User, Clock, CheckCircle, Info, X, RefreshCw, Edit, Trash2 } from 'lucide-react';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import ClientTreatmentNotesCard from '@/components/staff/ClientTreatmentNotesCard';
 
 interface SelectedAppt {
   id: string;
@@ -277,6 +278,10 @@ export default function AppointmentDetailModal({
                 ))}
               </div>
             </div>
+
+            {mode !== 'READ_ONLY' && selectedAppt.customers?.phone && (
+              <ClientTreatmentNotesCard customerPhone={selectedAppt.customers.phone} />
+            )}
 
             {mode !== 'READ_ONLY' && (
               <div className="pt-3 border-t border-[#FAF6F0] flex items-center justify-between">

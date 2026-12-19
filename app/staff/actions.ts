@@ -7,7 +7,7 @@ import { format, startOfMonth, endOfMonth } from "date-fns";
 import { sendPushNotification } from "@/utils/push";
 import { lockTimeSlots, unlockTimeSlots, cascadeShiftForward, incrementSlotLimit } from "@/lib/booking-engine";
 import { logger } from "@/lib/logger";
-import { getBaseUrl } from '@/lib/env';
+import { enqueueTask } from '@/lib/queue';
 import { revalidatePath } from 'next/cache';
 
 type ActionResult = Promise<{ success: boolean; error?: string; [key: string]: unknown }>;
@@ -205,8 +205,14 @@ export async function takeRandomAppointment(appointmentId: string): ActionResult
 
 export async function swapAppointment(appointmentId: string, newStaffId: string): ActionResult {
   const session = await getSession();
-  if (!session || (session.user.role !== 'STAFF' && session.user.role !== 'MANAGER')) throw new Error('Unauthorized');
+  if (!session || (session.user.role !== 'STAFF' && session.user.role !== 'MANAGER' && session.user.role !== 'ADMIN')) throw new Error('Unauthorized');
   const supabase = await createClient();
+  if (session.user.role === 'STAFF') {
+    const { data: existing } = await supabase.from('appointments').select('staff_id').eq('id', appointmentId).single();
+    if (!existing || (existing.staff_id && existing.staff_id !== session.user.id)) {
+      return { success: false, error: 'Forbidden: Bạn chỉ có thể chuyển ca lịch hẹn của chính mình.' };
+    }
+  }
   const isUnassigned = newStaffId === '_unassigned' || !newStaffId;
   const { error } = await supabase
     .from('appointments')
@@ -246,6 +252,9 @@ export async function updateAppointmentByStaffOrAdmin(appointmentId: string, pay
 
     if (apptErr || !appt) {
       return { success: false, error: 'Không tìm thấy lịch hẹn' };
+    }
+    if (session.user.role === 'STAFF' && appt.staff_id && appt.staff_id !== session.user.id) {
+      return { success: false, error: 'Forbidden: Bạn chỉ được chỉnh sửa lịch hẹn được giao cho mình.' };
     }
 
     if (payload.fullName || payload.phone) {
@@ -349,6 +358,12 @@ export async function updateAppointmentStatus(appointmentId: string, status: str
   }
   const supabase = await createClient();
   const { data: oldAppt } = await supabase.from('appointments').select('status, staff_id, start_time, end_time, actual_start_time, actual_end_time').eq('id', appointmentId).single();
+  if (!oldAppt) {
+    return { success: false, error: 'Không tìm thấy lịch hẹn' };
+  }
+  if (session.user.role === 'STAFF' && oldAppt.staff_id && oldAppt.staff_id !== session.user.id) {
+    return { success: false, error: 'Forbidden: Không thể cập nhật lịch hẹn của kỹ thuật viên khác.' };
+  }
 
   const now = new Date().toISOString();
   const updateData: Record<string, string> = { status };
@@ -397,8 +412,19 @@ export async function updateAppointmentStatus(appointmentId: string, status: str
 
 export async function completeAppointment(appointmentId: string, extraServiceIds: string[] = [], tipAmount: number = 0, discountPercent: number = 0): ActionResult {
   const session = await getSession();
-  if (!session || (session.user.role !== 'STAFF' && session.user.role !== 'MANAGER')) throw new Error('Unauthorized');
+  if (!session || (session.user.role !== 'STAFF' && session.user.role !== 'MANAGER' && session.user.role !== 'ADMIN')) throw new Error('Unauthorized');
+  const safeTip = Number.isFinite(Number(tipAmount)) ? Math.max(0, Math.round(Number(tipAmount))) : 0;
+  const safeDiscountPercent = Number.isFinite(Number(discountPercent))
+    ? Math.min(100, Math.max(0, Number(discountPercent)))
+    : 0;
   const supabase = await createClient();
+
+  if (session.user.role === 'STAFF') {
+    const { data: ownerCheck } = await supabase.from('appointments').select('staff_id').eq('id', appointmentId).single();
+    if (!ownerCheck || (ownerCheck.staff_id && ownerCheck.staff_id !== session.user.id)) {
+      return { success: false, error: 'Forbidden: Bạn chỉ được hoàn tất lịch hẹn được phân công cho mình.' };
+    }
+  }
 
   // Parallel: fetch appointment, fetch services, insert extra services
   const fetchExtra = extraServiceIds.length > 0
@@ -460,7 +486,7 @@ export async function completeAppointment(appointmentId: string, extraServiceIds
     commission = Math.round(total * 0.20);
   }
 
-  const discountAmount = Math.round(total * (discountPercent / 100));
+  const discountAmount = Math.round(total * (safeDiscountPercent / 100));
   const discountedTotal = Math.max(0, total - discountAmount);
 
   // Update appointment
@@ -472,7 +498,7 @@ export async function completeAppointment(appointmentId: string, extraServiceIds
       actual_end_time: completedAt,
       total_amount: discountedTotal,
       commission_amount: commission,
-      tip_amount: tipAmount,
+      tip_amount: safeTip,
     })
     .eq('id', appointmentId);
 
@@ -506,25 +532,30 @@ export async function completeAppointment(appointmentId: string, extraServiceIds
     }
   }
 
-  // Fire-and-forget: push notifications + reminders (non-blocking background tasks)
+  // Enqueue pgmq background tasks directly on server (avoids unauthenticated self-HTTP 401 & double enqueue)
   if (dbAppt) {
-    const appUrl = getBaseUrl();
-    fetch(`${appUrl}/api/booking/background-tasks`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        appointmentId,
-        customerId: dbAppt.customer_id,
-        staffId: dbAppt.staff_id,
-        commission,
-        total,
-        discountedTotal,
-        customerName: 'Khách',
-        staffName: dbAppt.staff_id,
-        appointmentDate: dbAppt.start_time,
-        appointmentTime: dbAppt.start_time ? new Date(dbAppt.start_time).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '',
+    const appointmentTime = dbAppt.start_time
+      ? new Date(dbAppt.start_time).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })
+      : '';
+    Promise.allSettled([
+      enqueueTask({
+        type: 'payment_notification',
+        payload: {
+          customerId: dbAppt.customer_id,
+          staffId: dbAppt.staff_id,
+          appointmentId,
+          customerName: 'Khách',
+          commission,
+          discountedTotal,
+          appointmentDate: dbAppt.start_time,
+          appointmentTime,
+        },
       }),
-    }).catch(e => logger.error('[Background] Failed to trigger background tasks', e));
+      enqueueTask({
+        type: 'reminder_check',
+        payload: {},
+      }),
+    ]).catch(e => logger.error('[Background] Failed to enqueue background tasks', e));
   }
 
   revalidatePath('/staff');

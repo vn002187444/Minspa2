@@ -38,22 +38,35 @@ ON CONFLICT (id) DO NOTHING;
 ALTER TABLE auto_seo_config ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "service_role_all" ON auto_seo_config;
 CREATE POLICY "service_role_all" ON auto_seo_config
-  FOR ALL USING (true) WITH CHECK (true);
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+REVOKE ALL ON auto_seo_config FROM anon, authenticated;
 GRANT ALL ON auto_seo_config TO service_role;
-GRANT SELECT ON auto_seo_config TO anon, authenticated;
 
--- 7. Create function and cron schedule
+-- 7. Create function and cron schedule (reads CRON_SECRET from Supabase Vault)
 CREATE OR REPLACE FUNCTION public.trigger_seo_publish()
 RETURNS text
 LANGUAGE plpgsql
 SECURITY DEFINER
 AS $$
 DECLARE
-  app_url text := 'https://minhair.vercel.app';
+  app_url text := 'https://spa.minds.io.vn';
+  cron_secret text;
 BEGIN
+  SELECT decrypted_secret INTO cron_secret
+  FROM vault.decrypted_secrets
+  WHERE name = 'CRON_SECRET'
+  LIMIT 1;
+
+  IF cron_secret IS NULL OR cron_secret = '' THEN
+    RAISE EXCEPTION 'CRON_SECRET not configured in Supabase Vault';
+  END IF;
+
   PERFORM net.http_post(
     url := app_url || '/api/cron/seo-publish',
-    headers := '{"Content-Type": "application/json", "x-supabase-cron": "true"}'::jsonb,
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || cron_secret
+    ),
     body := '{}'::jsonb
   );
   RETURN 'OK';

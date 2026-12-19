@@ -68,7 +68,14 @@ export function useNotifications(userId?: string): UseNotificationsReturn {
     }
   }, []);
 
+  const openRef = useRef(open);
   useEffect(() => {
+    openRef.current = open;
+  }, [open]);
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
     const init = async () => {
       userIdRef.current = userId;
       await fetchUnreadCount();
@@ -77,22 +84,22 @@ export function useNotifications(userId?: string): UseNotificationsReturn {
 
     const supabase = createClient();
     const channel = supabase
-      .channel('notifications-realtime')
+      .channel(`notifications-realtime-${userId}`)
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'notifications' },
-        () => { fetchUnreadCount(); if (open) fetchNotifications(); }
+        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${userId}` },
+        () => { fetchUnreadCount(); if (openRef.current) fetchNotifications(); }
       )
       .on(
         'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${userId ?? ''}` },
-        () => { fetchUnreadCount(); if (open) fetchNotifications(); }
+        { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${userId}` },
+        () => { fetchUnreadCount(); if (openRef.current) fetchNotifications(); }
       );
 
     (async () => {
       try {
         const { safeSubscribe } = await import('@/lib/realtime');
-        await safeSubscribe(channel);
+        if (!cancelled) await safeSubscribe(channel);
       } catch (e) {
         console.warn('[Realtime] useNotifications subscription failed:', e);
       }
@@ -101,10 +108,11 @@ export function useNotifications(userId?: string): UseNotificationsReturn {
     const pollingInterval = setInterval(fetchUnreadCount, 300000);
 
     return () => {
+      cancelled = true;
       supabase.removeChannel(channel);
       clearInterval(pollingInterval);
     };
-  }, [userId, open, fetchUnreadCount, fetchNotifications]);
+  }, [userId, fetchUnreadCount, fetchNotifications]);
 
   useEffect(() => {
     const init = async () => {

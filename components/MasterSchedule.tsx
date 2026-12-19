@@ -411,7 +411,6 @@ export default function MasterSchedule({ mode, dateOverride }: MasterSchedulePro
 
   const handleCancelAppt = async () => {
     if (!selectedAppt) return;
-    if (!confirm('Bạn có chắc chắn muốn hủy lịch hẹn này không?')) return;
 
     setIsLoading(true);
     try {

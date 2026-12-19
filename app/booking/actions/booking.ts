@@ -8,6 +8,16 @@ import { lockTimeSlots, incrementSlotLimit } from "@/lib/booking-engine";
 import { getPublicSeoSettings } from "./public";
 import { sendEmail } from "@/lib/notify";
 import { logger } from "@/lib/logger";
+import { rateLimit } from "@/lib/rate-limit";
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 const bookingSchema = z.object({
   customerId: z.string().nullable().optional(),
@@ -37,19 +47,35 @@ export async function submitBooking(inputData: unknown) {
       return { success: false, error: `Dữ liệu không hợp lệ: ${parsed.error.issues.map(i => i.message).join(', ')}` };
     }
     const formData = parsed.data;
-    let customerId = formData.customerId;
     const cleanPhone = formData.phone.replace(/\s+/g, '');
-    
-    if (!customerId) {
-        const { data: newCust, error: custErr } = await supabase
-            .from('customers')
-            .insert({ full_name: formData.name, phone: cleanPhone })
-            .select('id')
-            .single();
-        if (custErr) throw new Error("Không thể tạo thông tin khách hàng");
-        customerId = newCust.id;
+
+    // Rate-limit fail-closed per phone to prevent spam bookings
+    const rl = await rateLimit(`booking:${cleanPhone}`, 5, 60);
+    if (!rl.allowed) {
+      return { success: false, error: 'Bạn thao tác đặt lịch quá nhanh. Vui lòng thử lại sau 1 phút.' };
+    }
+
+    // Resolve customer strictly by phone to prevent client-supplied customerId IDOR overwrite
+    let customerId: string | null = null;
+    const { data: existingCust } = await supabase
+      .from('customers')
+      .select('id, full_name')
+      .eq('phone', cleanPhone)
+      .maybeSingle();
+
+    if (existingCust) {
+      customerId = existingCust.id;
+      if (!existingCust.full_name && formData.name.trim()) {
+        await supabase.from('customers').update({ full_name: formData.name.trim() }).eq('id', customerId);
+      }
     } else {
-        await supabase.from('customers').update({ full_name: formData.name }).eq('id', customerId);
+      const { data: newCust, error: custErr } = await supabase
+        .from('customers')
+        .insert({ full_name: formData.name.trim(), phone: cleanPhone })
+        .select('id')
+        .single();
+      if (custErr) throw new Error("Không thể tạo thông tin khách hàng");
+      customerId = newCust.id;
     }
     
     const [seoSettings, dbServicesResult, custPkgResult] = await Promise.all([
@@ -67,6 +93,16 @@ export async function submitBooking(inputData: unknown) {
     ]);
 
     let custPkg = custPkgResult?.data || null;
+    // Strict package ownership & active status validation (anti-IDOR)
+    if (custPkg) {
+      const isOwned = String(custPkg.customer_id) === String(customerId);
+      const isActive = custPkg.status === 'ACTIVE' && Number(custPkg.remaining_sessions || 0) > 0;
+      if (!isOwned || !isActive) {
+        return { success: false, error: 'Gói liệu trình không thuộc tài khoản của bạn hoặc đã hết lượt sử dụng.' };
+      }
+    } else if (formData.usePackageId) {
+      return { success: false, error: 'Không tìm thấy gói liệu trình hợp lệ.' };
+    }
     const dbServices = dbServicesResult?.data || [];
 
     let totalAmount = 0;
@@ -159,7 +195,7 @@ export async function submitBooking(inputData: unknown) {
       sendEmail({
         to: formData.email || formData.phone + '@example.com',
         subject: 'Xác nhận đặt lịch hẹn tại Min Nail & Hair',
-        html: `<p>Chào <b>${formData.name}</b>,</p><p>Lịch hẹn của bạn lúc <b>${formData.time}</b> ngày <b>${format(new Date(formData.date), 'dd/MM/yyyy')}</b> đã được xác nhận thành công.</p><p>Hẹn gặp bạn tại salon!</p>`
+        html: `<p>Chào <b>${escapeHtml(formData.name)}</b>,</p><p>Lịch hẹn của bạn lúc <b>${escapeHtml(formData.time)}</b> ngày <b>${format(new Date(formData.date), 'dd/MM/yyyy')}</b> đã được xác nhận thành công.</p><p>Hẹn gặp bạn tại salon!</p>`
       }).catch(e => logger.error('[Email] Failed to send booking confirmation email', e)),
     ];
     if (assignedStaffId && assignedStaffId !== 'Ngẫu nhiên') {

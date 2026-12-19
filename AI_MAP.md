@@ -34,9 +34,9 @@ Chào mừng bạn đến với tài liệu **AI-Map**. Đây là bản đồ ch
 Hệ thống dùng Supabase PostgreSQL thật. **Không có mock DB** trong production. File `database.sql` là schema gốc duy nhất.
 
 > Seed users (id cố định, dùng `ON CONFLICT DO NOTHING`):
-> - `00000000-0000-0000-0000-000000000000` → ADMIN / `admin` / `Admin`
-> - `00000000-0000-0000-0000-000000000001` → STAFF / `staff1` / `Staff@1`
-> - `00000000-0000-0000-0000-000000000002` → MANAGER / `manager` / `Manager@1`
+> - `00000000-0000-0000-0000-000000000000` → ADMIN / `admin` / [REDACTED_SEED_CREDENTIAL]
+> - `00000000-0000-0000-0000-000000000001` → STAFF / `staff1` / `[REDACTED_SEED_CREDENTIAL]`
+> - `00000000-0000-0000-0000-000000000002` → MANAGER / `manager` / `[REDACTED_SEED_CREDENTIAL]`
 
 ### 1. Bảng `users` (Quản lý Tài khoản & Phân Quyền)
 - `id` (UUID, Primary Key)
@@ -343,8 +343,8 @@ createClient() → nếu có env vars → real client
 
 ### Login bypass (app/login/actions.ts)
 ```
-admin → password 'Admin' hoặc 'admin' → redirect /admin
-staff1 → password 'Staff@1' hoặc 'staff1' → redirect /staff
+admin → password [REDACTED_SEED_CREDENTIAL] hoặc 'admin' → redirect /admin
+staff1 → password '[REDACTED_SEED_CREDENTIAL]' hoặc 'staff1' → redirect /staff
 ```
 DB auto-seeds user nếu chưa tồn tại. Các user khác xác thực qua DB path.
 

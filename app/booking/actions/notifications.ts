@@ -32,6 +32,10 @@ export async function getCustomerNotifications(customerId: string) {
 }
 
 export async function markCustomerNotificationRead(notificationId: string, customerId: string) {
+  const session = await getSession();
+  if (!session) {
+    return;
+  }
   const supabase = await createClient();
   const { error } = await supabase
     .from('notifications')
@@ -46,6 +50,10 @@ export async function markCustomerNotificationRead(notificationId: string, custo
 }
 
 export async function markAllCustomerNotificationsRead(customerId: string) {
+  const session = await getSession();
+  if (!session) {
+    return;
+  }
   const supabase = await createClient();
   const { error } = await supabase
     .from('notifications')

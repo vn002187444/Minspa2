@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect, startTransition } from "react";
 import dynamic from "next/dynamic";
@@ -60,6 +60,7 @@ const TabReports = dynamic(() => import('./components/TabReports'), { loading: (
 const TabCashRegister = dynamic(() => import('./components/TabCashRegister'), { loading: () => <div className="animate-pulse h-64 bg-gray-100 rounded-2xl" /> });
 const TabPayroll = dynamic(() => import('./components/TabPayroll'), { loading: () => <div className="animate-pulse h-64 bg-gray-100 rounded-2xl" /> });
 const TabFAQ = dynamic(() => import('./components/TabFAQ'), { loading: () => <div className="animate-pulse h-64 bg-gray-100 rounded-2xl" /> });
+const TabOpsControl = dynamic(() => import('./components/TabOpsControl'), { loading: () => <div className="animate-pulse h-64 bg-gray-100 rounded-2xl" /> });
 
 type MenuItem = { id: string; label: string; icon: React.ComponentType<{ className?: string }>; isLink?: boolean };
 
@@ -104,14 +105,19 @@ const menuGroups: { groupLabel: string; items: MenuItem[] }[] = [
       { id: "FAQS", label: "FAQ", icon: HelpCircle },
       { id: "REVIEWS", label: "Đánh giá", icon: Star },
  { id: "SEO", label: "Cấu hình SEO", icon: Globe },
-       { id: "SEO-ARTICLES", label: "Bài viết SEO", icon: BookOpen, isLink: true },
-       { id: "BANK", label: "Tài khoản Bank", icon: CreditCard },
+      { id: "SEO-ARTICLES", label: "Bài viết SEO", icon: BookOpen, isLink: true },
+      { id: "BLOG", label: "Quản lý Blog", icon: FileText, isLink: true },
+      { id: "BLOG-ANALYTICS", label: "Thống kê Blog", icon: BarChart, isLink: true },
+      { id: "BANK", label: "Tài khoản Bank", icon: CreditCard },
       { id: "AUDIT_LOGS", label: "Nhật ký hệ thống", icon: ShieldAlert, isLink: true },
-      { id: "SETTINGS", label: "Cấu hình hệ thống", icon: Activity },
+      { id: "OPS_CONTROL", label: "Vận hành & Cron Ops", icon: Activity },
+      { id: "SETTINGS", label: "Cấu hình hệ thống", icon: Settings },
       { id: "PASSWORD", label: "Đổi mật khẩu", icon: Key },
     ],
   },
 ];
+
+const ALL_TAB_IDS = menuGroups.flatMap(g => g.items.map(i => i.id));
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -130,10 +136,10 @@ export default function AdminDashboard() {
   const [seoSettings, setSeoSettings] = useState<any>(null);
   const [bankSettings, setBankSettings] = useState<any>(null);
 
-  const allTabIds = menuGroups.flatMap(g => g.items.map(i => i.id));
+  // ALL_TAB_IDS hoisted to module scope to prevent useEffect re-runs
 
   const loadData = async (tab: string, _additionalParams?: any) => {
-    if (tab === "ATTENDANCE" || tab === "SETTINGS") return;
+    if (tab === "ATTENDANCE" || tab === "SETTINGS" || tab === "OPS_CONTROL") return;
     setIsLoading(true);
     setStaffError(null);
     try {
@@ -163,13 +169,13 @@ export default function AdminDashboard() {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get("tab");
-      if (tabParam && allTabIds.includes(tabParam)) {
+      if (tabParam && ALL_TAB_IDS.includes(tabParam)) {
         startTransition(() => {
           setActiveTab(tabParam);
         });
       }
     }
-  }, [allTabIds]);
+  }, []);
 
   useEffect(() => {
     getAdminSessionInfo().then((u) => {
@@ -393,6 +399,7 @@ export default function AdminDashboard() {
             {activeTab === "REPORTS" && <TabReports />}
             {activeTab === "CASH_REGISTER" && <TabCashRegister />}
             {activeTab === "PAYROLL" && <TabPayroll />}
+            {activeTab === "OPS_CONTROL" && <TabOpsControl />}
             {activeTab === "SETTINGS" && <TabSettings />}
           </motion.div>
         )}
