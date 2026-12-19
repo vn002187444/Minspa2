@@ -1248,8 +1248,8 @@ className={`snap-start shrink-0 px-3.5 py-2.5 rounded-full text-[11px] font-semi
         serviceNames={selectedItemsData.map((s) => s.name)}
         totalMinutes={selectedItemsData.reduce((sum, s) => sum + (Number((s as any).duration) || 30), 0)}
         finalTotal={finalTotal}
-        selectedDate={date}
-        selectedTime={time}
+        selectedDate={selectedDate}
+        selectedTime={selectedTime}
         onOpenWaitlist={() => setShowWaitlistModal(true)}
       />
       <WaitlistModal
@@ -1257,8 +1257,8 @@ className={`snap-start shrink-0 px-3.5 py-2.5 rounded-full text-[11px] font-semi
         onClose={() => setShowWaitlistModal(false)}
         defaultName={name}
         defaultPhone={phone}
-        defaultDate={date || format(new Date(), 'yyyy-MM-dd')}
-        defaultTime={time || '10:00'}
+        defaultDate={selectedDate || format(new Date(), 'yyyy-MM-dd')}
+        defaultTime={selectedTime || '10:00'}
         serviceIds={selectedServices}
       />
       <BottomNavigation />

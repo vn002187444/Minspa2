@@ -30,10 +30,12 @@ export async function GET(req: NextRequest) {
           .order('start_time', { ascending: false });
         
         // Flatten relations for CSV
-        data = (appts || []).map(a => ({
+        const firstRel = <T,>(rel: T | T[] | null | undefined): T | undefined =>
+          Array.isArray(rel) ? rel[0] : (rel ?? undefined);
+        data = (appts || []).map((a: any) => ({
           ...a,
-          customer_name: a.customers?.full_name || 'N/A',
-          staff_name: a.users?.username || 'N/A',
+          customer_name: firstRel<{ full_name: string }>(a.customers)?.full_name || 'N/A',
+          staff_name: firstRel<{ username: string }>(a.users)?.username || 'N/A',
           customers: undefined,
           users: undefined
         }));
