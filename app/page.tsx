@@ -28,19 +28,52 @@ import { createClient } from '@/utils/supabase/server';
 import { testimonials } from '@/lib/testimonials';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const baseUrl = getBaseUrl();
+  const baseUrl = getBaseUrl().replace(/\/+$/, '');
+  const { headers } = await import('next/headers');
+  const hdrs = await headers();
+  const locale = hdrs.get('x-locale') || DEFAULT_LOCALE;
+  const hasLocalePrefix = hdrs.get('x-has-locale-prefix') === '1';
+  const isEnglish = locale === 'en';
+  // Self-referencing canonical: /en -> /en, / -> root (no cross-locale canonical).
+  const canonicalUrl = hasLocalePrefix ? `${baseUrl}/${locale}` : baseUrl;
+
+  const languages: Record<string, string> = {};
+  for (const loc of Object.keys(LANGUAGES)) {
+    languages[loc] = `${baseUrl}/${loc}`;
+  }
+  languages['x-default'] = `${baseUrl}/vi`;
+
+  const title = isEnglish
+    ? 'Min Nail & Hair Salon — Herbal Head Spa & Nail Studio in Thu Duc'
+    : 'Min Nail & Hair - Salon làm đẹp tại Thủ Đức | Lavita Charm';
+  const description = isEnglish
+    ? 'Herbal head spa, nail art and body massage at Min Nail & Hair, Lavita Charm Thu Duc. Book online and save 5%. Hotline 0934 323 878.'
+    : 'Gội đầu dưỡng sinh thảo dược, nail nghệ thuật, massage body chuyên nghiệp tại Min Nail & Hair Lavita Charm Thủ Đức. Đặt online giảm 5%. Hotline 0934 323 878.';
+  const ogTitle = isEnglish
+    ? 'Min Nail & Hair Salon in Thu Duc'
+    : 'Min Nail & Hair - Salon làm đẹp tại Thủ Đức';
+  const ogDescription = isEnglish
+    ? 'Herbal head spa, nail and body massage at Lavita Charm Thu Duc.'
+    : 'Gội dưỡng sinh, nail, massage body tại Lavita Charm Thủ Đức.';
+
   return {
-    title: 'Min Nail & Hair - Salon làm đẹp tại Thủ Đức | Lavita Charm',
-    description: 'Gội đầu dưỡng sinh thảo dược, nail nghệ thuật, massage body chuyên nghiệp tại Min Nail & Hair Lavita Charm Thủ Đức. Đặt online giảm 5%. Hotline 0934 323 878.',
-    alternates: { canonical: baseUrl },
+    title,
+    description,
+    alternates: { canonical: canonicalUrl, languages },
     openGraph: {
-      title: 'Min Nail & Hair - Salon làm đẹp tại Thủ Đức',
-      description: 'Gội dưỡng sinh, nail, massage body tại Lavita Charm Thủ Đức.',
-      url: baseUrl,
+      title: ogTitle,
+      description: ogDescription,
+      url: canonicalUrl,
       siteName: 'Min Nail & Hair',
-      locale: 'vi_VN',
+      locale: isEnglish ? 'en_US' : 'vi_VN',
       type: 'website',
-      images: [{ url: `${baseUrl}/og-default.svg`, width: 1200, height: 630, alt: 'Min Nail & Hair' }],
+      images: [{ url: `${baseUrl}/og-default.png`, width: 1200, height: 630, alt: 'Min Nail & Hair' }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: ogTitle,
+      description: ogDescription,
+      images: [{ url: `${baseUrl}/og-default.png`, alt: 'Min Nail & Hair' }],
     },
   };
 }
