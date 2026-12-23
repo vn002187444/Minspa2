@@ -8,13 +8,13 @@ description: >-
 
 ## 1. Project Overview
 - **Name:** Min Nail & Hair Salon
-- **Active Workspace:** `G:\My Drive\Project\minspa` (Backup staging: `c:\Users\Admin\Downloads\minspa`)
+- **Active Workspace:** `G:\My Drive\Project\minspa` (Single-Repo; đã gỡ junction `Downloads\minspa` và clone cũ OneDrive ngày 23/12/2026)
 - **Package Manager Policy:** `rule:pnpm:global_store` — dùng pnpm store chung `C:\Users\Admin\AppData\Local\pnpm\store\v11` (hoặc `npm --prefer-offline`)
 - **Stack:** Next.js 16 (React 19) + Supabase (PostgreSQL) + TypeScript
 - **Deploy:** Vercel (free tier)
 - **Auth:** Custom JWT (NOT Supabase Auth) — `app/login/` + middleware
 - **AI Tools:** Google Gemini (`gemini-3.1-flash-lite`) via `@google/genai`
-- **Styling:** Tailwind CSS v4 + Framer Motion (`framer-motion`) for animations
+- **Styling:** Tailwind CSS `3.4.1` + `motion` (`motion/react`) for animations
 
 ## 2. Critical Rules
 1. **`database.sql` is the schema source of truth** — keep it in sync with all migration files. When adding tables/columns via migrations, also add them to `database.sql` (tables → RLS → Realtime). See section 10 for the sync checklist.
@@ -46,8 +46,8 @@ description: >-
 - **Admin bypass & info:** Route handler `/api/auth/me` as fallback
 - **Password:** `lib/password.ts` with bcrypt hash (`verifyPassword` + `hashPassword`), strictly requires bcrypt hashes (`$2b$10$...`) with zero fallback to plaintext to prevent bypass.
 
-## 4. Database Quick Ref (32 tables)
-Main tables: `users`, `services`, `appointments`, `appointment_services`, `audit_logs`, `blogs`, `blog_views`, `blog_stats`, `customers`, `treatment_packages`, `customer_packages`, `package_usage_logs`, `notifications`, `time_slot_locks`, `reviews`, `seo_settings`, `seo_articles`, `banner_settings`, `bank_settings`, `attendance`, `attendance_reminders_log`, `random_booking_reminders_log`, `unaccepted_booking_reminders_log`, `uncompleted_booking_reminders_log`, `staff_skills`, `auto_assign_logs`, `slot_limits`, `tasks`, `auto_seo_config`, `rate_limits`, `ai_cache`, `payroll_records`
+## 4. Database Quick Ref (35 tables)
+Main tables: `users`, `services` (có thêm `processing_minutes`), `appointments`, `appointment_services`, `audit_logs`, `blogs`, `blog_views`, `blog_stats`, `customers`, `treatment_packages`, `customer_packages`, `package_usage_logs`, `notifications`, `time_slot_locks`, `reviews`, `seo_settings`, `seo_articles`, `banner_settings`, `bank_settings`, `attendance`, `attendance_reminders_log`, `random_booking_reminders_log`, `unaccepted_booking_reminders_log`, `uncompleted_booking_reminders_log`, `staff_skills`, `auto_assign_logs`, `slot_limits`, `tasks`, `auto_seo_config`, `rate_limits`, `ai_cache`, `payroll_records`, `waitlist`, `customer_treatment_notes`, `newsletter_subscribers`
 
 Migration-only tables (not in original `database.sql`): `staff_skills`, `auto_assign_logs`, `slot_limits`, `tasks`, `auto_seo_config`, `rate_limits`, `ai_cache`, `payroll_records` — these were added via migration files and synced back to `database.sql`.
 
@@ -137,3 +137,11 @@ Remaining 23 tables (no realtime): `ai_cache`, `attendance_reminders_log`, `audi
 - **UPGRADE_PLAN.md** — Execution plan chính (đã hoàn thành toàn bộ)
 - **PLAN.md** — Bản nháp tham khảo (giữ workflow + cycle protocol)
 - **AI_MAP.md** — AI context map for file relationships
+
+## 11. Critical Lessons (Session 12/2026)
+1. **Vercel `env pull` che secret thành `[SENSITIVE]`:** Biến Sensitive trên Vercel chỉ trả chuỗi literal `[SENSITIVE]` khi kéo CLI. Trước khi nạp vào Supabase Vault hay MinPanel Vault, bắt buộc check `val && val !== '[SENSITIVE]' && val.length >= 16`; verify Vault bằng `bool_or(decrypted_secret = '[SENSITIVE]') = false` thay vì chỉ `COUNT(*) = 1`.
+2. **ESM + `NODE_PATH` trên Node 22 CI (`scripts/e2e-smoke.mjs`):** Chạy `NODE_PATH=/tmp/pw-smoke/node_modules node scripts/e2e-smoke.mjs` bỏ qua `NODE_PATH` với `import { chromium } from 'playwright'` (`ERR_MODULE_NOT_FOUND`). Luôn dùng `createRequire(import.meta.url)('playwright')`.
+3. **Next.js 16 i18n (`/en`) phải đồng bộ 3 điểm:** `proxy.ts` gắn header `x-locale`, **cả** `app/layout.tsx` (`<html lang={locale}>`) lẫn `app/page.tsx` (`title`, `canonical`, `og:locale`) phải đọc `headers().get('x-locale')` để tránh `<html lang="vi">` hoặc canonical trỏ nhầm về `/`.
+4. **Không export helper nội bộ từ file `'use server'`:** Các hàm chỉ chạy server-side (như `notifyWaitlistForCancelledSlot`) phải đặt ở `lib/*-service.ts` không có `'use server'`; mọi action khách hàng (`push-actions.ts`, `notifications.ts`, `usePackageId`) phải kiểm tra RBAC hoặc HMAC `bookingToken` (`lib/booking-token.ts`) — không dùng SĐT thô làm bằng chứng xác thực.
+5. **Di chuyển/xóa thư mục & OpenCode trên Google Drive (`G:\`):** Antigravity gắn cứng CWD theo cuộc trò chuyện — xóa/đổi tên workspace cũ làm hỏng `run_command` (cần mở **New Chat** ở `G:\My Drive\Project\minspa`). Trước khi xóa thư mục Windows, luôn kiểm tra `LinkType`/`Target` (tránh xóa nhầm qua Junction). Trên các repo thuộc `G:\My Drive\`, thêm `*.gdoc`, `*.gsheet`, `*.gslides` vào `.gitignore` để chặn vòng lặp snapshot của `opencode`.
+6. **Bẫy PowerShell 5.1:** Không dùng tên biến `$home` (biến chỉ-đọc hệ thống). Khi sửa file `.md` chứa nhiều backtick, ghi script `.js` tạm thay vì truyền inline `node -e`.

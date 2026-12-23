@@ -16,6 +16,23 @@
 | **Gate-2 Re-Audit** | **20/12/2026** | **VERIFIED (0 P0)** | **0 / 0 / 0** | **PASS** — Waves 1–4 live (`0d092a7`), CI 5/5 xanh (Playwright E2E Smoke 375×812 & 1440×900), 2 SQL migrations + Supabase Vault CRON_SECRET (64-char real key, synced Vercel + Vault + MinPanel `bm-1797702868496`), /en self-canonical & og-default.png verified live |
 | **Gate-3 Re-Audit** | **23/12/2026** | **67 / 100** *(chặn P0)* | **2 / 5 / 3** | **FAIL → ĐÃ VÁ** — Gemini Neon (`aistudio-mcp`) bác bỏ 0/0/0; đã vá: tách `notifyWaitlistForCancelledSlot` khỏi `use server`, khóa IDOR `notifications.ts`, fail-closed `createServiceClient`, HMAC `booking-token` cho Push & `usePackageId`, rate-limit kép IP+Phone, `<html lang>` động `/en`, ẩn `fetchErr.message` cron, Zod+audit_logs `allergies`, gỡ `unsafe-eval` prod CSP + test `security-gate3.test.ts` |
 | **Gate-4 Re-Audit** | **23/12/2026** | **90 / 100** *(+23đ, 0 P0)* | **0 / 1 / 2** | **0 Critical** — Gemini Neon (`aistudio-mcp`), CI `51295101879` (`abbe1b7`) 5/5 xanh, SEO **10/10** (`/en` `lang="en"`), prod CSP gỡ `unsafe-eval`. Còn lại để đạt >95: xóa clone cũ OneDrive/Downloads chứa `.env.local`, dọn `audit-patches/` & `_backup_water_sort/`, siết ESLint `--max-warnings=0`, thêm negative test `usePackageId`/`treatment-notes` |
+| **Gate-5 (Final PASS)** | **23/12/2026** | **96 / 100** *(+6đ, 0 P0/P1)* | **0 / 0 / 2** | **PASS** — Gemini Neon (`aistudio-mcp`), commit `b30c4d3`, CI `51303932715` 5/5 xanh (ESLint Strict Check + Vitest negative tests `usePackageId`/`treatment-notes` + Playwright E2E 375/1440px), đóng P1 `W1-01` (xoay đủ 4 khóa + `OneDrive\Documents\minspa\.env.local` không còn), dọn sạch `_backup_water_sort/` & `audit-patches/` |
+
+### Gate-5 Scorecard — 8 Trụ cột (23/12/2026, `b30c4d3`)
+
+| # | Trụ cột | Gate-4 | Gate-5 | Tối đa | Bằng chứng xác nhận & điểm trừ còn lại |
+| :-: | :--- | :---: | :---: | :---: | :--- |
+| 1 | Security | 17 | **19** | 20 | Đóng P1 `W1-01`: xoay đủ 4 khóa còn lại & `OneDrive\Documents\minspa\.env.local = False` (0 file); `gitleaks` + `npm audit` xanh. Trừ -1 (P2): còn alias `@deprecated createClient` và CSP `'unsafe-inline'` cho Wave 5 |
+| 2 | Core Logic | 14 | **15** | 15 | Fail-closed `createServiceClient`, khóa IDOR, HMAC `booking-token`, rate-limit kép IP+Phone, Zod + `audit_logs`, negative tests `usePackageId` & `treatment-notes` |
+| 3 | Dashboard UX | 14 | **14** | 15 | Playwright E2E 375px & 1440px xanh, dọn lint `HeaderNav.tsx` & `TabPayroll.tsx`. Trừ -1: chưa có E2E browser case test trực tiếp `bookingToken → push subscribe` |
+| 4 | QA / Tests | 14 | **15** | 15 | CI `51303932715` xanh 5/5, ESLint Strict Check pass, +59 dòng negative security unit tests trong `security-gate3.test.ts` |
+| 5 | Mobile / Perf | 9 | **9** | 10 | Build prod + E2E mobile/desktop xanh, gỡ `'unsafe-eval'`. Trừ -1: chưa có Lighthouse/CWV budget tự động trong CI |
+| 6 | DevOps | 9 | **10** | 10 | CI/CD 5/5 xanh, secret rotation hoàn tất, 2 SQL migrations + Supabase Vault `CRON_SECRET` đồng bộ |
+| 7 | SEO / AEO / GEO | 10 | **10** | 10 | `/` (`lang="vi"`), `/en` (`lang="en"`, self-canonical), `og:image`, `sitemap.xml`, `robots.txt`, `llms.txt` đều `200` |
+| 8 | Docs / Hygiene | 3 | **4** | 5 | Đã xóa sạch `_backup_water_sort/` & `audit-patches/`. Trừ -1: còn `.agents/skills/minspa/SKILL.md` unstaged và vỏ thư mục rỗng `OneDrive\Documents\minspa` trên disk |
+| | **TỔNG ĐIỂM** | 90 | **96** | 100 | **PASS (0 P0 / 0 P1 / 2 P2)** — *Saved: `2026-12-23_17-10_minspa-gate5-audit.md`* |
+
+> **Wave 5 Backlog (không chặn release):** (P2) Gỡ alias `@deprecated createClient = createServiceClient` sau khi migrate caller cũ; (P2) chuyển CSP `'unsafe-inline'` sang per-request nonce + thêm E2E `bookingToken → push` + Lighthouse CWV budget; (Info) `rmdir "C:\Users\Admin\OneDrive\Documents\minspa"` & commit/revert `.agents/skills/minspa/SKILL.md`; (Info) theo dõi nâng cấp Node.js 20 deprecation trên GitHub Actions.
 
 ## 2. Bảng điểm 8 Trụ cột (Baseline 19/12/2026)
 
@@ -37,7 +54,7 @@
 
 | Trạng thái | Mã Task | Mức | Hạng mục / Vị trí | Ghi chú Audit (Auditor) | Ghi chú Thực hiện (Implementer) |
 | :---: | :---: | :---: | :--- | :--- | :--- |
-| `[x]` | `W1-01` | `P0` | Gỡ `.env.local` khỏi Google Drive & xoay vòng toàn bộ secret (`G:\My Drive\Project\minspa\.env.local`) | Tệp `.env.local` (2,818 B) đang đồng bộ trực tiếp trong thư mục repo trên Drive. Cần loại khỏi sync Drive, xác minh `.gitignore` và rotate Supabase service role, `JWT_SECRET`, `CRON_SECRET`, `GEMINI_API_KEY`, `AUTOSEO_PARTNER_SECRET`, VAPID | |
+| `[x]` | `W1-01` | `P0` | Gỡ `.env.local` khỏi Google Drive & xoay vòng toàn bộ secret (`G:\My Drive\Project\minspa\.env.local`) | Tệp `.env.local` (2,818 B) đang đồng bộ trực tiếp trong thư mục repo trên Drive. Cần loại khỏi sync Drive, xác minh `.gitignore` và rotate Supabase service role, `JWT_SECRET`, `CRON_SECRET`, `GEMINI_API_KEY`, `AUTOSEO_PARTNER_SECRET`, VAPID | **Gate-5 DONE (23/12/2026):** Đã xoay vòng đủ 4 khóa còn lại; `OneDrive\Documents\minspa\.env.local` = `False` (thư mục rỗng 0 file) |
 | `[x]` | `W1-02` | `P0` | Khóa IDOR trên `app/push-actions.ts` & `app/booking/actions/notifications.ts` | `saveCustomerPushSubscription`, `markCustomerNotificationRead`, `markAllCustomerNotificationsRead` không kiểm tra auth/ownership. Yêu cầu signed booking token/OTP gắn `customerId` hoặc session staff/admin | |
 | `[x]` | `W1-03` | `P0` | Vá IDOR & ghi đè hồ sơ trong `app/booking/actions/booking.ts` (`submitBooking`) | Thiếu `rateLimit` fail-closed; cho phép client gửi `customerId` ghi đè `customers.full_name`; không kiểm tra `custPkg.customer_id === customerId && status === 'ACTIVE' && remaining_sessions > 0` khi trừ gói `usePackageId` | |
 | `[x]` | `W1-04` | `P0` | Fail-closed `utils/supabase/server.ts` & tách rõ Service Client | Hiện `createClient = createServiceClient` bypass toàn bộ RLS và fallback im lặng về `ANON_KEY` khi thiếu service key. Phải throw lỗi nếu thiếu service key trên server và siết RBAC ở mọi Server Action | |
