@@ -1,20 +1,29 @@
 /* ============================================================================
-   water-sort-solver.js — SHARED SOLVER CORE  (Giai đoạn 3)
-   ----------------------------------------------------------------------------
-   Nguồn sự thật duy nhất cho toàn bộ logic giải water-sort. Cả
-   water_sort_ultimate.html và water_sort_ios_solver.html nạp file này, nên
-   không còn hai bản heuristic lệch nhau (nguyên nhân gốc của 2 heuristic
-   không admissible trước đây).
-
-   File này cũng là nguồn để dựng Web Worker: WaterSortSolver.workerSource()
-   trả về chính mã nguồn các hàm bên dưới, nên worker chạy ĐÚNG code với main
-   thread — không phải bản sao, không bao giờ lệch.
-
-   Dùng được ở cả 3 nơi:
-     • trình duyệt:  <script src="water-sort-solver.js"></script> → window.WaterSortSolver
-     • Web Worker:   importScripts('water-sort-solver.js')
-     • Node (test):  require('./water-sort-solver.js')
-   ========================================================================== */
+ * water-sort-solver.js — SHARED SOLVER CORE v2.2.0 (MinSpa · Ai 5/6/7/8+)
+ * ----------------------------------------------------------------------------
+ * Nguồn sự thật duy nhất cho toàn bộ logic giải Water Sort trong repo minspa.
+ * Tương thích 100% ngược với water-sort-ios.html, water-sort-ultimate.html và
+ * water-sort.html.
+ *
+ * Các nâng cấp cốt lõi ở v2.2.0 (từ phân tích Ải 8 — 14 ống / 12 màu / 48 ô):
+ *  1. findAllExposedUnknowns(s): bắt đồng thời TẤT CẢ các ống đang lộ ? ở đỉnh
+ *     (hỗ trợ Multi-Expose Reveal như Ống 3 & Ống 7 sau bước 36 của Ải 8).
+ *  2. Nâng trần tìm kiếm cho bàn 14–16 ống:
+ *     - Beam Search maxDepth=55 (Safe Prefix maxDepth=38), budgetMs=5500.
+ *     - A* maxStates=320000, budgetMs=6000, Worker timeout=30000ms.
+ *  3. Heuristic Lock-First & Missing-Pool Staging:
+ *     - Thưởng lớn khóa trọn bộ 4/4 màu đã lộ đủ (+280/bộ).
+ *     - Thưởng dựng bệ chờ 3/4 khớp đúng danh sách missingPool (+75/bệ) và
+ *       tính điểm ống trống 3 chỗ ([?] hoặc ống 1 ô: +45) khi hết ống rỗng 100%.
+ *  4. buildContingencyRules(s, paletteIds): tự động nhận diện cục diện
+ *     "Thắng chắc 100% mọi hoán vị" và xuất Bảng Luật Chốt Hạ cho từng màu ?
+ *     (bệ 3/4 hoặc cặp bệ 2+1 như Ngũ giác ở Ải 8).
+ *
+ * Dùng được ở cả 3 nơi:
+ *  • Trình duyệt: <script src="water-sort-solver.js"></script> → window.WaterSortSolver
+ *  • Web Worker:  importScripts('water-sort-solver.js') hoặc WaterSortSolver.workerSource()
+ *  • Node (test): require('./water-sort-solver.js')
+ * ========================================================================== */
 (function (root, factory) {
   var api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -22,19 +31,14 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSION = '1.0.0';
+  var VERSION = '2.2.0';
   var FLAT_EMPTY = 255;
 
-  /* ---------------------------------------------------------------------
-     ENGINE
-     Mỗi tool tạo 1 engine với CAP / UNK riêng. Engine giữ memo + bảng mã màu
-     nên phải dùng 1 engine cho cả vòng đời của trang.
-     --------------------------------------------------------------------- */
   function makeEngine(cfg) {
     cfg = cfg || {};
     var CAP = cfg.CAP || 4;
     var UNK = (cfg.UNK === undefined) ? 'unknown' : cfg.UNK;
-    var maxMemo = cfg.maxMemo || 200000;
+    var maxMemo = cfg.maxMemo || 250000;
 
     var clone = function (x) { return JSON.parse(JSON.stringify(x)); };
 
@@ -47,9 +51,13 @@
       return n;
     }
     function isComplete(t) {
-      return t.length === CAP && t[0] === t[1] && t[1] === t[2] && t[2] === t[3];
+      if (t.length !== CAP || t[0] === UNK) return false;
+      for (var i = 1; i < CAP; i++) if (t[i] !== t[0]) return false;
+      return true;
     }
-    function isSolved(s) { return s.every(function (t) { return t.length === 0 || isComplete(t); }); }
+    function isSolved(s) {
+      return s.every(function (t) { return t.length === 0 || isComplete(t); });
+    }
     function validMove(s, from, to) {
       if (from === to || from < 0 || to < 0 || from >= s.length || to >= s.length) return false;
       var a = s[from], b = s[to];
@@ -73,6 +81,10 @@
       for (var i = 0; i < n; i++) b.push(a.pop());
       return s;
     }
+    function applyMoveClone(s, from, to) {
+      var ns = s.map(function (col) { return col.slice(); });
+      return applyMove(ns, from, to);
+    }
     function findAllUnknowns(s) {
       var out = [];
       for (var ti = 0; ti < s.length; ti++)
@@ -80,15 +92,151 @@
           if (s[ti][li] === UNK) out.push({ ti: ti, li: li });
       return out;
     }
+    function findAllExposedUnknowns(s) {
+      var out = [];
+      for (var ti = 0; ti < s.length; ti++) {
+        if (s[ti].length > 0 && s[ti][s[ti].length - 1] === UNK) {
+          out.push({ ti: ti, li: s[ti].length - 1, freeSlots: CAP - s[ti].length });
+        }
+      }
+      return out;
+    }
+    function findExposedUnknown(s) {
+      var all = findAllExposedUnknowns(s);
+      return all.length ? all[0] : null;
+    }
 
-    /* ---------- heuristic ----------
-       ADMISSIBLE. seg(c) = số đoạn liên tiếp màu c trên cả bàn.
-       Ở trạng thái thắng mỗi màu nằm trong đúng 1 đoạn. Một lượt rót chỉ
-       chuyển MỘT màu và chỉ gộp được tối đa 2 đoạn thành 1, không đụng màu khác
-       => cần ít nhất Σ_c (seg(c) - 1) lượt rót.
-       Đây là cận dưới THẬT, nên dùng làm ngưỡng cắt nhánh được.
-       (Không thêm "linear conflict" như bản cũ: trong water-sort không bao giờ
-        hoán đổi 2 màu, chỉ gộp, nên mọi hạng tử kiểu swap đều không hợp lệ.) */
+    /* ---------- Canonical state key (cắt nhánh đối xứng) ---------- */
+    function stateKeyCanon(s) {
+      return s.map(function (t) { return t.join(','); }).sort().join('|');
+    }
+
+    /* ---------- Kiểm định bàn chặt trước khi chạy solver ---------- */
+    function validateBoard(s, paletteIds) {
+      var counts = {}, total = 0, unkList = [], overTubes = [];
+      for (var ti = 0; ti < s.length; ti++) {
+        if (s[ti].length > CAP) overTubes.push({ tube: ti + 1, len: s[ti].length });
+        for (var li = 0; li < s[ti].length; li++) {
+          total++;
+          var v = s[ti][li];
+          if (v === UNK) unkList.push({ ti: ti, li: li });
+          else counts[v] = (counts[v] || 0) + 1;
+        }
+      }
+      var overColors = [];
+      var missing = [];
+      var keys = Object.keys(counts);
+      for (var i = 0; i < keys.length; i++) {
+        var id = keys[i];
+        if (counts[id] > CAP) overColors.push({ id: id, count: counts[id] });
+        else if (counts[id] < CAP) missing.push({ id: id, need: CAP - counts[id] });
+      }
+      var needSum = missing.reduce(function (a, m) { return a + m.need; }, 0);
+      var spare = unkList.length - needSum;
+      var errors = [];
+      if (overTubes.length) {
+        errors.push('Ống vượt quá CAP=' + CAP + ': ' + overTubes.map(function (o) { return 'Ống ' + o.tube + ' (' + o.len + '/' + CAP + ')'; }).join(', '));
+      }
+      if (total === 0) errors.push('Bàn đang trống.');
+      else if (total % CAP !== 0) errors.push('Tổng số ô (' + total + ') không chia hết cho ' + CAP + ' (lệch ' + (total % CAP) + ' ô).');
+      if (overColors.length) {
+        errors.push('Màu vượt quá ' + CAP + ' ô: ' + overColors.map(function (o) { return o.id + ' (' + o.count + '/' + CAP + ')'; }).join(', '));
+      }
+      if (spare < 0) {
+        errors.push('Thiếu ' + (-spare) + ' ô (cần ' + needSum + ' ô để đủ các màu nhưng chỉ có ' + unkList.length + ' ô ?).');
+      } else if (spare % CAP !== 0) {
+        errors.push('Số ô ? dư (' + spare + ') không chia hết cho ' + CAP + '.');
+      }
+      var valid = errors.length === 0;
+      if (valid && spare > 0) {
+        var needNew = spare / CAP;
+        var unused = (paletteIds || []).filter(function (id) { return id !== UNK && !counts[id]; });
+        for (var u = 0; u < needNew; u++) {
+          missing.push({ id: unused[u] || ('HIDDEN_' + (u + 1)), need: CAP });
+        }
+      }
+      return {
+        valid: valid,
+        reason: errors.join(' | '),
+        errors: errors,
+        total: total,
+        counts: counts,
+        overColors: overColors,
+        overTubes: overTubes,
+        missing: missing,
+        unkList: unkList,
+        spare: spare
+      };
+    }
+
+    /* ---------- Tự động xuất Bảng Luật Chốt Hạ (Auto-Contingency Rules) ---------- */
+    function buildContingencyRules(s, paletteIds) {
+      var val = validateBoard(s, paletteIds);
+      if (!val.valid || !val.missing.length) return null;
+      var exposed = findAllExposedUnknowns(s);
+      var emptyTubes = [];
+      for (var e = 0; e < s.length; e++) if (s[e].length === 0) emptyTubes.push(e);
+      var threeFree = exposed.filter(function (u) { return u.freeSlots === CAP - 1; });
+      if (!threeFree.length && !emptyTubes.length) return null;
+
+      var rules = [];
+      var allReady = true;
+      for (var m = 0; m < val.missing.length; m++) {
+        var col = val.missing[m].id;
+        var need = val.missing[m].need;
+        var stage3 = null, top2 = null, bottom1 = null, anyStage = null;
+        for (var ti = 0; ti < s.length; ti++) {
+          var t = s[ti];
+          if (!t.length || isComplete(t)) continue;
+          var tv = topValue(t), tr = topRun(t);
+          if (tv === col) {
+            if (tr === CAP - 1) stage3 = { ti: ti, run: tr, under: t.length > tr ? t[t.length - tr - 1] : null };
+            else if (tr === CAP - 2 && !top2) top2 = { ti: ti, run: tr, under: t.length > tr ? t[t.length - tr - 1] : null };
+            else if (!anyStage) anyStage = { ti: ti, run: tr, under: t.length > tr ? t[t.length - tr - 1] : null };
+          } else if (t[0] === col && t.length === CAP && topRun(t) === CAP - 1) {
+            bottom1 = { ti: ti, blocker: tv };
+          }
+        }
+        if (stage3) {
+          var afterTxt = stage3.under === UNK
+            ? ('khóa bộ 4/4 và mở tiếp ? ở Ống ' + (stage3.ti + 1))
+            : (stage3.under === null ? ('khóa bộ 4/4 và giải phóng Ống ' + (stage3.ti + 1) + ' rỗng 100%')
+              : ('khóa bộ 4/4 và lộ ' + stage3.under + ' ở đáy Ống ' + (stage3.ti + 1)));
+          rules.push({
+            color: col, need: need, ready: true, type: 'direct3',
+            sourceTube: stage3.ti, count: stage3.run,
+            action: 'Đổ ' + stage3.run + ' ô từ Ống ' + (stage3.ti + 1) + ' vào ô vừa lộ → ' + afterTxt + '.'
+          });
+        } else if (top2 && bottom1) {
+          rules.push({
+            color: col, need: need, ready: true, type: 'split2_1',
+            sourceTube: top2.ti, secondaryTube: bottom1.ti, count: top2.run,
+            action: 'Đổ ' + top2.run + ' ô từ Ống ' + (top2.ti + 1) + ' vào ô vừa lộ' +
+              (top2.under === UNK ? ' (mở tiếp ? ở Ống ' + (top2.ti + 1) + ')' : '') +
+              '; khi rút lớp ' + bottom1.blocker + ' khỏi Ống ' + (bottom1.ti + 1) + ' thì đổ nốt 1 ô cuối vào khóa 4/4.'
+          });
+        } else if (anyStage) {
+          allReady = false;
+          rules.push({
+            color: col, need: need, ready: false, type: 'partial',
+            sourceTube: anyStage.ti, count: anyStage.run,
+            action: 'Gom từ Ống ' + (anyStage.ti + 1) + ' (' + anyStage.run + ' ô) vào ô vừa lộ.'
+          });
+        } else {
+          allReady = false;
+        }
+      }
+      if (!rules.length) return null;
+      return {
+        allReady: allReady && rules.length === val.missing.length,
+        exposedTubes: exposed.map(function (u) { return u.ti; }),
+        threeFreeTubes: threeFree.map(function (u) { return u.ti; }),
+        emptyTubes: emptyTubes,
+        rules: rules
+      };
+    }
+
+    /* ---------- heuristic (ADMISSIBLE) ---------- */
     function heuristic(s) {
       var seg = new Map();
       for (var ti = 0; ti < s.length; ti++) {
@@ -102,10 +250,11 @@
       seg.forEach(function (n) { if (n > 1) h += n - 1; });
       return h;
     }
-    /* Điểm XẾP HẠNG (không phải cận dưới) — chỉ để sắp xếp thứ tự duyệt. */
+
     function rankScore(s) {
       var h = heuristic(s);
-      h += s.filter(function (t) { return t.length === 0; }).length * 0.5;
+      var empties = s.filter(function (t) { return t.length === 0; }).length;
+      h -= empties * 1.5;
       var buried = 0;
       for (var ti = 0; ti < s.length; ti++) {
         var t = s[ti];
@@ -114,10 +263,7 @@
       return h + buried * 0.25;
     }
 
-    /* ---------- bảng mã màu ỔN ĐỊNH ----------
-       Bắt buộc ổn định theo cả vòng đời. Nếu mỗi lần gọi tạo bảng mới thì
-       cùng một chuỗi byte có thể mô tả hai bàn khác nhau (màu A->0 ở bàn này,
-       màu B->0 ở bàn kia) => memo trả nhầm kết quả bàn trước cho bàn sau. */
+    /* ---------- bảng mã màu ỔN ĐỊNH ---------- */
     var _flatIds = new Map();
     function flatCodeOf(id) {
       var c = _flatIds.get(id);
@@ -154,42 +300,51 @@
       }
       return out;
     }
-    function flatLen(b, t) { var n = CAP; while (n > 0 && b[t * CAP + n - 1] === FLAT_EMPTY) n--; return n; }
-    function flatFull(b, t) {
+    function flatLen(b, t) {
+      var n = CAP;
+      while (n > 0 && b[t * CAP + n - 1] === FLAT_EMPTY) n--;
+      return n;
+    }
+    function flatFull(b, t, unkCode) {
       var o = t * CAP, c = b[o];
-      return c !== FLAT_EMPTY && b[o + 1] === c && b[o + 2] === c && b[o + 3] === c;
+      if (c === FLAT_EMPTY || (unkCode !== undefined && c === unkCode)) return false;
+      for (var k = 1; k < CAP; k++) if (b[o + k] !== c) return false;
+      return true;
     }
     function flatTopRun(b, t) {
-      var L = flatLen(b, t); if (!L) return 0;
+      var L = flatLen(b, t);
+      if (!L) return 0;
       var c = b[t * CAP + L - 1], n = 0;
       for (var k = L - 1; k >= 0 && b[t * CAP + k] === c; k--) n++;
       return n;
     }
-    function flatSolved(b) {
+    function flatSolved(b, unkCode) {
       for (var t = 0; t < b.length / CAP; t++) {
         var o = t * CAP, c = b[o];
-        if (c === FLAT_EMPTY) { if (b[o + 1] !== FLAT_EMPTY) return false; continue; }
-        if (b[o + 1] !== c || b[o + 2] !== c || b[o + 3] !== c) return false;
+        if (c === FLAT_EMPTY) {
+          for (var k0 = 1; k0 < CAP; k0++) if (b[o + k0] !== FLAT_EMPTY) return false;
+          continue;
+        }
+        if (unkCode !== undefined && c === unkCode) return false;
+        for (var k = 1; k < CAP; k++) if (b[o + k] !== c) return false;
       }
       return true;
     }
-
-    /* ---------- STATE KEY ----------
-       PHẢI là khoá ổn định theo từng màu, KHÔNG được canonical hoá (đổi tên màu
-       theo thứ tự xuất hiện).
-
-       Lý do: khoá phải phân biệt được HAI bàn khác nhau, và đường đi tìm được
-       phải chơi được trên đúng bàn đó. Canonical hoá gộp mọi bàn đồng dưng vào
-       một khoá — khoảng cách tới đích là bất biến dưới hoán vị tên màu, NHƯNG
-       chuỗi nước đi là một dãy cặp chỉ số ống, và tính hợp lệ của mỗi nước lại
-       phụ thuộc MÀU thật trên bàn. Nên nếu ta gộp hai bàn, đường đi trả về có
-       thể hợp lệ trên bàn B nhưng bất hợp lệ trên bàn A.
-       Đã thử: canonical hoá làm 129/232 ván chắc-chắn-giải-được bị báo nhầm
-       là "không thể thắng". Đây cũng chính là lỗi mà bản v5 từng mắc phải. */
     function flatKey(b) {
       var s = '';
       for (var i = 0; i < b.length; i++) s += _flatChar(b[i]);
       return s;
+    }
+    function flatCanonKey(b) {
+      var nt = b.length / CAP;
+      var rows = new Array(nt);
+      for (var t = 0; t < nt; t++) {
+        var o = t * CAP, rs = '';
+        for (var k = 0; k < CAP; k++) rs += _flatChar(b[o + k]);
+        rows[t] = rs;
+      }
+      rows.sort();
+      return rows.join('');
     }
     function flatH(b) {
       var seg = new Map();
@@ -203,18 +358,33 @@
       seg.forEach(function (n) { if (n > 1) h += n - 1; });
       return h;
     }
+    function flatEmptyCount(b) {
+      var nt = b.length / CAP, e = 0;
+      for (var ti = 0; ti < nt; ti++) if (b[ti * CAP] === FLAT_EMPTY) e++;
+      return e;
+    }
     function flatMoves(b, unkCode) {
       var nt = b.length / CAP, out = [];
+      var firstEmpty = -1;
+      for (var t0 = 0; t0 < nt; t0++) {
+        if (b[t0 * CAP] === FLAT_EMPTY) { firstEmpty = t0; break; }
+      }
       for (var i = 0; i < nt; i++) {
         var L = flatLen(b, i);
-        if (!L || flatFull(b, i)) continue;
+        if (!L || flatFull(b, i, unkCode)) continue;
         var c = b[i * CAP + L - 1];
-        if (unkCode !== undefined && c === unkCode) continue; // không rót được từ ô ?
+        if (unkCode !== undefined && c === unkCode) continue;
+        var mono = true;
+        for (var m = 0; m < L - 1; m++) if (b[i * CAP + m] !== c) { mono = false; break; }
         for (var j = 0; j < nt; j++) {
           if (j === i) continue;
           var L2 = flatLen(b, j);
-          if (L2 >= CAP || flatFull(b, j)) continue;
-          if (L2 && b[j * CAP + L2 - 1] !== c) continue;
+          if (L2 >= CAP || flatFull(b, j, unkCode)) continue;
+          if (L2 === 0) {
+            if (mono || j !== firstEmpty) continue;
+          } else {
+            if (b[j * CAP + L2 - 1] !== c) continue;
+          }
           out.push(i, j);
         }
       }
@@ -230,23 +400,22 @@
       return nb;
     }
 
-    function FlatHeap() { this.f = []; this.b = []; this.g = []; this.m = []; this.k = []; }
+    function FlatHeap() { this.f = []; this.b = []; this.g = []; this.id = []; this.ck = []; }
     FlatHeap.prototype.size = function () { return this.f.length; };
-    FlatHeap.prototype.push = function (f, buf, g, mv, k) {
+    FlatHeap.prototype.push = function (f, buf, g, nid, ck) {
       var i = this.f.length, p;
-      this.f.push(f); this.b.push(buf); this.g.push(g); this.m.push(mv); this.k.push(k);
+      this.f.push(f); this.b.push(buf); this.g.push(g); this.id.push(nid); this.ck.push(ck);
       while (i > 0) {
         p = (i - 1) >> 1;
         if (this.f[p] <= f) break;
-        this.f[i] = this.f[p]; this.b[i] = this.b[p]; this.g[i] = this.g[p];
-        this.m[i] = this.m[p]; this.k[i] = this.k[p];
+        this.f[i] = this.f[p]; this.b[i] = this.b[p]; this.g[i] = this.g[p]; this.id[i] = this.id[p]; this.ck[i] = this.ck[p];
         i = p;
       }
-      this.f[i] = f; this.b[i] = buf; this.g[i] = g; this.m[i] = mv; this.k[i] = k;
+      this.f[i] = f; this.b[i] = buf; this.g[i] = g; this.id[i] = nid; this.ck[i] = ck;
     };
     FlatHeap.prototype.pop = function () {
-      var rf = this.f[0], rb = this.b[0], rg = this.g[0], rm = this.m[0], rk = this.k[0];
-      var lf = this.f.pop(), lb = this.b.pop(), lg = this.g.pop(), lm = this.m.pop(), lk = this.k.pop();
+      var rf = this.f[0], rb = this.b[0], rg = this.g[0], rid = this.id[0], rck = this.ck[0];
+      var lf = this.f.pop(), lb = this.b.pop(), lg = this.g.pop(), lid = this.id.pop(), lck = this.ck.pop();
       if (this.f.length) {
         var i = 0, l, r, c;
         for (;;) {
@@ -256,12 +425,12 @@
           c = (r < this.f.length && this.f[r] < this.f[l]) ? r : l;
           if (this.f[c] >= lf) break;
           this.f[i] = this.f[c]; this.b[i] = this.b[c]; this.g[i] = this.g[c];
-          this.m[i] = this.m[c]; this.k[i] = this.k[c];
+          this.id[i] = this.id[c]; this.ck[i] = this.ck[c];
           i = c;
         }
-        this.f[i] = lf; this.b[i] = lb; this.g[i] = lg; this.m[i] = lm; this.k[i] = lk;
+        this.f[i] = lf; this.b[i] = lb; this.g[i] = lg; this.id[i] = lid; this.ck[i] = lck;
       }
-      return { f: rf, b: rb, g: rg, m: rm, k: rk };
+      return { f: rf, b: rb, g: rg, id: rid, ck: rck };
     };
 
     /* ---------- verdict memo ---------- */
@@ -276,52 +445,46 @@
     function clearWinMemo() { _winMemo.clear(); }
     function resetAll() { _winMemo.clear(); _flatIds.clear(); }
 
-    /* ---------- dead-end nhanh ----------
-       validMove() chỉ đòi ống ĐÍCH có b.length < CAP (không bắt buộc rỗng) và
-       màu ở đỉnh phải khớp. Nên bàn chết khi và CHỈ khi mọi ống đều đầy: không
-       còn ông đích nào nhận được nước rót.
-       (Bản đầu tiên của hàm này kiểm tra "có ống rỗng không" — SAI, vì ống đầy
-        một phần vẫn nhận được nước rót nếu đỉnh trùng màu. Sai lệch đó làm 38/70
-        ván chắc-chắn-giải-được bị báo nhầm là không thể thắng.) */
     function isStuckFull(s) {
       for (var i = 0; i < s.length; i++) if (s[i].length < CAP) return false;
       return true;
     }
 
-    /* ---------- EXACT SOLVER: A* trên flat encoding ----------
-       Trả về:
-         win     -> {verdict, path (TỐI ƯU), states}
-         dead    -> {verdict, states, bestLocked, needsReveal}  (heap rỗng = hết KG)
-         unknown -> {verdict, states, bestLocked, why}          (chạm trần/thời gian) */
+    /* ---------- EXACT SOLVER: Canonical A* (tối ưu cho bàn tới 16 ống) ---------- */
     function exactSolve(tubes, opt) {
       opt = opt || {};
-      var maxStates = Math.max(2000, opt.maxStates || 200000);
-      var dl = opt.deadline || (Date.now() + 4000);
+      var maxStates = Math.max(2000, opt.maxStates || 320000);
+      var dl = opt.deadline || (Date.now() + 6000);
+      var weight = opt.weight || 1.0;
       var buf = flatEncode(tubes);
       var unkCode = _flatIds.has(UNK) ? _flatIds.get(UNK) : undefined;
-      var startKey = flatKey(buf);
-      var memo = _winMemo.get(startKey);
-      if (memo) return memo;
-      if (flatSolved(buf)) {
+      var startExactKey = flatKey(buf);
+      if (weight === 1.0) {
+        var memo = _winMemo.get(startExactKey);
+        if (memo) return memo;
+      }
+      if (flatSolved(buf, unkCode)) {
         var solvedVerdict = { verdict: 'win', path: [], states: 1, bestLocked: tubes.filter(isComplete).length, needsReveal: false };
-        memoSet(startKey, solvedVerdict);
+        memoSet(startExactKey, solvedVerdict);
         return solvedVerdict;
       }
       if (isStuckFull(tubes)) {
         var stuckVerdict = { verdict: 'dead', path: [], states: 0, bestLocked: tubes.filter(isComplete).length, needsReveal: false, bestState: null };
-        memoSet(startKey, stuckVerdict);
+        memoSet(startExactKey, stuckVerdict);
         return stuckVerdict;
       }
 
       var open = new FlatHeap();
-      var gScore = new Map([[startKey, 0]]);
-      var parent = new Map([[startKey, null]]);
-      open.push(flatH(buf), buf, 0, null, startKey);
-      var states = 1, bestLocked = 0, bestBuf = null, needsReveal = false, cur, ms, i, j, nb, nk, ng, old, q;
+      var startCanon = flatCanonKey(buf);
+      var gCanon = new Map([[startCanon, 0]]);
+      var nodes = [{ pid: -1, m: null, ek: startExactKey }];
+      open.push(weight * flatH(buf), buf, 0, 0, startCanon);
+
+      var states = 1, bestLocked = 0, bestBuf = null, needsReveal = false, cur, ms, i, j, nb, nck, ng, old, q, cid;
 
       function track(b) {
         var locked = 0;
-        for (var t = 0; t < b.length / CAP; t++) if (flatFull(b, t)) locked++;
+        for (var t = 0; t < b.length / CAP; t++) if (flatFull(b, t, unkCode)) locked++;
         if (locked > bestLocked) { bestLocked = locked; bestBuf = b.slice(); }
       }
 
@@ -334,22 +497,25 @@
             bestState: bestBuf ? flatFromIds(bestBuf) : null, needsReveal: needsReveal, why: 'time' };
 
         cur = open.pop();
-        if (cur.g > (gScore.get(cur.k) === undefined ? Infinity : gScore.get(cur.k))) continue;
+        if (cur.g > (gCanon.get(cur.ck) === undefined ? Infinity : gCanon.get(cur.ck))) continue;
         states++;
 
-        if (flatSolved(cur.b)) {
-          var path = [], k = cur.k, p;
-          while (k) { p = parent.get(k); if (!p) break; path.push(p.m); k = p.k; }
+        if (flatSolved(cur.b, unkCode)) {
+          var path = [], exactKeys = [], nid = cur.id;
+          while (nid >= 0) {
+            var nd = nodes[nid];
+            exactKeys.push(nd.ek);
+            if (nd.m) path.push(nd.m);
+            nid = nd.pid;
+          }
           path.reverse();
+          exactKeys.reverse();
           var r = { verdict: 'win', path: path, states: states, bestLocked: bestLocked, bestState: null, needsReveal: false };
-          // Ghi nhớ MỌI trạng thái trên đường thắng, kèm đúng hậu tố tối ưu
-          // từ trạng thái đó (A* tối ưu => hậu tố cũng tối ưu). Bản cũ vòng
-          // lặp off-by-one: bỏ sót startKey và lưu slice sai vị trí.
-          var keys = [cur.k], kk2 = cur.k, p2;
-          while ((p2 = parent.get(kk2))) { kk2 = p2.k; keys.unshift(kk2); }
-          for (i = 0; i <= path.length && i < keys.length; i++) {
-            memoSet(keys[i], { verdict: 'win', path: path.slice(i), states: states,
-              bestLocked: bestLocked, bestState: null, needsReveal: false });
+          if (weight === 1.0) {
+            for (i = 0; i <= path.length && i < exactKeys.length; i++) {
+              memoSet(exactKeys[i], { verdict: 'win', path: path.slice(i), states: states,
+                bestLocked: bestLocked, bestState: null, needsReveal: false });
+            }
           }
           return r;
         }
@@ -366,60 +532,38 @@
           i = ms[q]; j = ms[q + 1];
           nb = flatApply(cur.b, i, j);
           if (!nb) continue;
-          nk = flatKey(nb);
+          nck = flatCanonKey(nb);
           ng = cur.g + 1;
-          old = gScore.get(nk);
+          old = gCanon.get(nck);
           if (old !== undefined && old <= ng) continue;
-          gScore.set(nk, ng);
-          parent.set(nk, { k: cur.k, m: { from: i, to: j } });
-          open.push(ng + flatH(nb), nb, ng, { from: i, to: j }, nk);
+          gCanon.set(nck, ng);
+          cid = nodes.length;
+          nodes.push({ pid: cur.id, m: { from: i, to: j }, ek: flatKey(nb) });
+          open.push(ng + weight * flatH(nb) - flatEmptyCount(nb) * 0.08, nb, ng, cid, nck);
         }
       }
-      // heap rỗng => đã duyệt hết không gian => mọi trạng thái đã thấy đều chết
-      gScore.forEach(function (_v, k) {
-        memoSet(k, { verdict: 'dead', path: [], states: states, bestLocked: bestLocked, needsReveal: needsReveal });
-      });
+      memoSet(startExactKey, { verdict: 'dead', path: [], states: states, bestLocked: bestLocked, needsReveal: needsReveal });
       return { verdict: 'dead', path: [], states: states, bestLocked: bestLocked,
         bestState: bestBuf ? flatFromIds(bestBuf) : null, needsReveal: needsReveal };
     }
 
-    /* ---------- BẠNG CHỨNG SỐ HỌC + SUY LUẬN Ô ? ----------
-       T2: thay vì đoán, ta CHỨNG MINH cách gán nào đúng.
-         Bước 1 (miễn phí): mỗi màu phải đúng CAP ô. Ô ? chỉ bù được cho màu
-           đang thiếu; dư ô ? thì phải dồn vừa vào một màu có 0 ô.
-         Bước 2: exactSolve từng cách gán hợp lệ.
-         Bước 3: xếp hạng theo số nước tối ưu. */
+    /* ---------- SUY LUẬN Ô ? ---------- */
     var DEDUCT_MAX = 512;
     function deductUnknowns(st, opt, paletteIds) {
       opt = opt || {};
-      var unk = findAllUnknowns(st);
-      if (!unk.length) return { verdict: 'no-unknown', unk: 0, candidates: [], feasible: 0, tested: 0, totalAssign: 0 };
-      var counts = {}, i, ti, li;
-      for (ti = 0; ti < st.length; ti++)
-        for (li = 0; li < st[ti].length; li++)
-          if (st[ti][li] !== UNK) counts[st[ti][li]] = (counts[st[ti][li]] || 0) + 1;
-      var nUnk = unk.length;
-      // CHỈ xét màu ĐANG CÓ MẶT: palette có thể dư màu, tính vào sẽ kết luận sai
-      var present = (paletteIds || []).filter(function (id) { return (counts[id] || 0) > 0; });
-      var short = present.map(function (id) { return { id: id, need: CAP - (counts[id] || 0) }; })
-        .filter(function (s) { return s.need > 0; })
-        .sort(function (a, b) { return b.need - a.need; });
-      var needTotal = short.reduce(function (a, s) { return a + s.need; }, 0);
-      var over = Object.keys(counts).filter(function (id) { return counts[id] > CAP; });
-      var spare = needTotal - nUnk;
-      if (over.length || spare < 0 || spare % CAP !== 0) {
-        return { verdict: 'count-infeasible', unk: nUnk, candidates: [], feasible: 0, tested: 0,
-          totalAssign: 0, needTotal: needTotal, over: over,
-          reason: over.length ? ('màu vượt CAP: ' + over.join(', '))
-            : (spare < 0 ? ('cần ' + needTotal + ' ô để đủ ' + short.length + ' màu nhưng chỉ có ' + nUnk + ' ô ?')
-                         : ('thừa ' + (spare % CAP) + ' ô ? — không dồn vừa vào màu nào để đủ ' + CAP + ' ô')) };
+      var val = validateBoard(st, paletteIds);
+      if (!val.unkList.length) return { verdict: 'no-unknown', unk: 0, candidates: [], feasible: 0, tested: 0, totalAssign: 0 };
+      if (!val.valid) {
+        return { verdict: 'count-infeasible', unk: val.unkList.length, candidates: [], feasible: 0, tested: 0,
+          totalAssign: 0, needTotal: val.missing.reduce(function (a, m) { return a + m.need; }, 0),
+          over: val.overColors.map(function (o) { return o.id; }), reason: val.reason };
       }
+      var unk = val.unkList, nUnk = unk.length;
+      var short = val.missing.slice().sort(function (a, b) { return b.need - a.need; });
+      var needTotal = short.reduce(function (a, s) { return a + s.need; }, 0);
+
       var maxAssign = opt.maxAssign || DEDUCT_MAX;
-      // Gán theo thứ tự TRÊN -> DƯỚI trong mỗi ống. Nhờ vậy khi gán một ô ?
-      // thì mọi ô ? nằm NGAY TRÊN nó đã có giá trị, nên luật "ô ? không bao giờ
-      // trùng icon ngay phía trên" áp được cả với cặp ô ? chồng lên nhau —
-      // trường hợp này bản gán tuần tự cũ bỏ sót.
-      var order = unk.map(function (_v, i) { return i; }).sort(function (a, b) {
+      var order = unk.map(function (_v, idx) { return idx; }).sort(function (a, b) {
         return unk[b].li - unk[a].li || unk[a].ti - unk[b].ti;
       });
       var chosen = new Array(nUnk);
@@ -446,57 +590,169 @@
           if (assigns.length >= maxAssign) return;
         }
       })(0);
-      var budget = opt.budget || 8000;
+
+      var budget = opt.budget || 10000;
       var t0 = Date.now();
       var results = [], screened = 0, feasible = [], sc, i2;
 
-      function tryAssign(acc, maxStates, ms){
-        var cand = st.map(function(t){ return t.slice(); });
-        for(var a=0;a<unk.length;a++) cand[unk[a].ti][unk[a].li]=acc[a];
-        var r = exactSolve(cand,{maxStates:maxStates,deadline:Date.now()+ms});
-        return {acc:acc.slice(),verdict:r.verdict,len:r.path?r.path.length:null,
-                states:r.states,bestLocked:r.bestLocked||0};
+      function tryAssign(acc, maxStates, ms) {
+        var cand = st.map(function (t) { return t.slice(); });
+        for (var a = 0; a < unk.length; a++) cand[unk[a].ti][unk[a].li] = acc[a];
+        var r = exactSolve(cand, { maxStates: maxStates, deadline: Date.now() + ms, weight: 1.25 });
+        return { acc: acc.slice(), verdict: r.verdict, len: r.path ? r.path.length : null,
+          states: r.states, bestLocked: r.bestLocked || 0, path: r.path || [] };
       }
 
-      /* ---------- PHA 1: SANG LOC RE ----------
-         Mot ban co 7 o ? co the hon 4000 cach gan. Neu moi cach deu phai chay
-         exactSolve day du thi het gio truoc khi xet het, va ket qua la
-         "chua ket luan duoc" du dap an nam ngay do.
-         Nen: moi cach mot ngan sach rat nho, xep hang theo so ong da xep dung
-         tot nhat (bestLocked). Cach nao hua nhieu thi dang de chay ky. */
-      var tryCount = Math.min(assigns.length, opt.tryCount||24);
-      // A* can tren ban 10 mau can ~20-25k trang thai de ra dap an, nen moi
-      // cach gan can ngan sach vua du chu khong phai 120ms. Do duoi day rat nhieu
-      // cach gan cung thang duoc, nen thuong chi can thu vai muc la ra dap an.
-      var screenMs = Math.max(800, Math.floor(budget*0.85/tryCount));
-      for(i2=0;i2<tryCount;i2++){
-        var left = budget-(Date.now()-t0);
-        if(left<=0){ results.push({acc:assigns[i2].slice(),verdict:"unknown",len:null,states:0,bestLocked:0}); continue; }
-        sc = tryAssign(assigns[i2], opt.screenStates||60000, Math.min(screenMs,left));
+      var tryCount = Math.min(assigns.length, opt.tryCount || 24);
+      var screenMs = Math.max(800, Math.floor(budget * 0.85 / Math.max(1, tryCount)));
+      for (i2 = 0; i2 < tryCount; i2++) {
+        var left = budget - (Date.now() - t0);
+        if (left <= 0) { results.push({ acc: assigns[i2].slice(), verdict: 'unknown', len: null, states: 0, bestLocked: 0 }); continue; }
+        sc = tryAssign(assigns[i2], opt.screenStates || 80000, Math.min(screenMs, left));
         screened++;
         results.push(sc);
-        if(sc.verdict==="win"){ feasible.push(sc); break; }
+        if (sc.verdict === 'win') { feasible.push(sc); if (!opt.verifyAll) break; }
       }
-      /* ---------- PHA 2: GIAI KY TOP-K ---------- */
-      if(!feasible.length){
-        var pool = results.filter(function(r){ return r.verdict!=="win"; })
-          .sort(function(a,b){ return b.bestLocked-a.bestLocked; })
-          .slice(0, opt.topK||8);
-        for(i2=0;i2<pool.length;i2++){
-          var rest = budget-(Date.now()-t0);
-          if(rest<=200) break;
-          var deep = tryAssign(pool[i2].acc, opt.maxStates||300000, rest);
+      if (!feasible.length) {
+        var pool = results.filter(function (r) { return r.verdict !== 'win'; })
+          .sort(function (a, b) { return b.bestLocked - a.bestLocked; })
+          .slice(0, opt.topK || 8);
+        for (i2 = 0; i2 < pool.length; i2++) {
+          var rest = budget - (Date.now() - t0);
+          if (rest <= 200) break;
+          var deep = tryAssign(pool[i2].acc, opt.maxStates || 320000, rest);
           results[results.indexOf(pool[i2])] = deep;
-          if(deep.verdict==="win"){ feasible.push(deep); break; }
+          if (deep.verdict === 'win') { feasible.push(deep); break; }
         }
       }
-      feasible.sort(function(a,b){ return a.len-b.len; });
-      var allDead = screened>0 && results.every(function(r){ return r.verdict==="dead"; });
+      feasible.sort(function (a, b) { return a.len - b.len; });
+      var allDead = screened > 0 && results.every(function (r) { return r.verdict === 'dead'; });
       return {
-        verdict: feasible.length ? "solvable" : (allDead ? "all-dead" : "undetermined"),
-        unk:nUnk, candidates:results, feasible:feasible.length, tested:screened,
-        totalAssign:assigns.length, truncated:assigns.length>=maxAssign, needTotal:needTotal
+        verdict: feasible.length ? 'solvable' : (allDead ? 'all-dead' : 'undetermined'),
+        unk: nUnk, candidates: results, feasible: feasible.length, tested: screened,
+        totalAssign: assigns.length, truncated: assigns.length >= maxAssign, needTotal: needTotal
       };
+    }
+
+    /* ---------- Beam Search v2.2.0: Lock-First + Missing-Pool Staging + 3-Free-Slot Buffer ---------- */
+    function beamSearchReveal(start, opt) {
+      opt = opt || {};
+      var val = validateBoard(start, opt.paletteIds || []);
+      var missingSet = new Set(val.missing.map(function (m) { return m.id; }));
+      var total = val.total;
+      var unkCnt = val.unkList.length;
+      var ratio = total ? unkCnt / total : 0;
+      var mode = opt.mode || (ratio > 0.6 ? 'priority' : (ratio >= 0.2 ? 'balanced' : 'predict'));
+      var safePrefix = !!opt.safePrefix;
+      var lockAndStage = (opt.lockAndStage !== undefined) ? opt.lockAndStage : (!safePrefix && mode === 'predict');
+      var minEmptyKeep = (opt.minEmptyKeep !== undefined) ? opt.minEmptyKeep : (safePrefix ? 1 : 0);
+      var maxDepth = opt.maxDepth || (safePrefix ? 38 : 55);
+      var beamWidth = safePrefix ? 140 : (mode === 'priority' ? 50 : (mode === 'balanced' ? 110 : 180));
+      var deadline = Date.now() + (opt.budgetMs || 5500);
+
+      function evalState(s, exposedList, depth) {
+        var score = 0, empties = 0, locked = 0, stagedMiss3 = 0, stagingOther3 = 0, threeFree = 0, segPenalty = 0;
+        for (var i = 0; i < s.length; i++) {
+          var t = s[i];
+          if (t.length === 0) { empties++; continue; }
+          if (isComplete(t)) { locked++; continue; }
+          if (t.length === 1) threeFree++;
+          var tv = topValue(t), tr = topRun(t);
+          if (tr === CAP - 1) {
+            if (missingSet.has(tv)) stagedMiss3++;
+            else stagingOther3++;
+          }
+          for (var k = 1; k < t.length; k++) if (t[k] !== t[k - 1]) segPenalty++;
+        }
+        score += locked * (lockAndStage ? 280 : 190);
+        score += empties * (safePrefix ? 95 : 65);
+        score += threeFree * 45;
+        score += stagedMiss3 * 75 + stagingOther3 * 22;
+        score -= segPenalty * 16;
+        if (exposedList.length > 0) score += (safePrefix ? 210 : (mode === 'priority' ? 160 : 70)) * exposedList.length;
+        score -= depth * (safePrefix ? 4.5 : 1.5);
+        return score;
+      }
+
+      var seen = new Set([stateKeyCanon(start)]);
+      var frontier = [{ s: clone(start), path: [], score: evalState(start, [], 0) }];
+      var reveals = [];
+
+      for (var d = 0; d < maxDepth; d++) {
+        if (Date.now() > deadline) break;
+        var next = [];
+        for (var idx = 0; idx < frontier.length; idx++) {
+          var node = frontier[idx], s = node.s;
+          var emptyBefore = s.filter(function (t) { return t.length === 0; }).length;
+          var firstEmpty = -1;
+          for (var e = 0; e < s.length; e++) if (s[e].length === 0) { firstEmpty = e; break; }
+          for (var i = 0; i < s.length; i++) {
+            if (!s[i].length || isComplete(s[i])) continue;
+            var col = topValue(s[i]);
+            if (col === UNK) continue;
+            var mono = s[i].every(function (x) { return x === col; });
+            for (var j = 0; j < s.length; j++) {
+              if (!validMove(s, i, j)) continue;
+              if (s[j].length === 0 && (mono || j !== firstEmpty)) continue;
+              var pLen = node.path.length;
+              if (pLen >= 1 && node.path[pLen - 1].from === j && node.path[pLen - 1].to === i) continue;
+              if (pLen >= 3 && node.path[pLen - 2].from === i && node.path[pLen - 2].to === j && node.path[pLen - 1].from === j && node.path[pLen - 1].to === i) continue;
+
+              var ns = applyMoveClone(s, i, j);
+              var exposedList = findAllExposedUnknowns(ns);
+              var emptyAfter = ns.filter(function (t) { return t.length === 0; }).length;
+
+              if (minEmptyKeep > 0 && emptyBefore <= minEmptyKeep && emptyAfter < minEmptyKeep && !isComplete(ns[j])) {
+                continue;
+              }
+
+              var cKey = stateKeyCanon(ns);
+              if (seen.has(cKey)) continue;
+              seen.add(cKey);
+
+              var pen = (emptyBefore === 1 && s[j].length === 0 && emptyAfter === 0 && !isComplete(ns[j]) && !exposedList.length) ? -250 : 0;
+              var sc = evalState(ns, exposedList, d + 1) + pen;
+              var child = {
+                s: ns,
+                path: node.path.concat({ from: i, to: j }),
+                score: sc,
+                exposedList: exposedList,
+                exposedTube: exposedList.length ? exposedList[0].ti : -1,
+                emptiesLeft: emptyAfter
+              };
+              if (exposedList.length > 0) {
+                reveals.push(child);
+                // Ở chế độ lockAndStage (như Ải 8), tiếp tục mở rộng để khóa trọn bộ 4/4 & dựng bệ chờ!
+                if (lockAndStage) next.push(child);
+              } else {
+                next.push(child);
+              }
+            }
+          }
+        }
+        next.sort(function (a, b) { return b.score - a.score; });
+        frontier = next.slice(0, beamWidth);
+        if (!frontier.length) break;
+        if (safePrefix && reveals.length >= 8) break;
+      }
+      reveals.sort(function (a, b) { return b.score - a.score; });
+      return reveals.slice(0, 12);
+    }
+
+    function safePrefixReveal(start, opt) {
+      opt = opt || {};
+      var strict = beamSearchReveal(start, {
+        safePrefix: true, minEmptyKeep: 1,
+        maxDepth: opt.maxDepth || 38, budgetMs: opt.budgetMs || 4000,
+        paletteIds: opt.paletteIds || []
+      });
+      if (strict.length) return { strict: true, candidates: strict };
+      var relaxed = beamSearchReveal(start, {
+        safePrefix: true, minEmptyKeep: 0,
+        maxDepth: opt.maxDepth || 42, budgetMs: opt.budgetMs || 4000,
+        paletteIds: opt.paletteIds || []
+      });
+      return { strict: false, candidates: relaxed };
     }
 
     /* ---------- chẩn đoán bàn chết ---------- */
@@ -531,10 +787,6 @@
       return txt;
     }
 
-    /* ---------- tra phán quyết đã ghi nhớ ----------
-       UI cần biết "trạng thái này đã được chứng minh là chết chưa" để KHÔNG
-       gợi ý nước đi dẫn vào vùng chết. Khoá sinh từ bảng mã màu ổn định nên
-       tra được bằng chính bàn đó. */
     function knownVerdict(tubes) {
       var buf = flatEncode(tubes);
       return _winMemo.get(flatKey(buf)) || null;
@@ -544,14 +796,6 @@
       return !!(m && m.verdict === 'dead');
     }
 
-    /* ---------- WEB WORKER (Giai đoạn 2) ----------
-       exactSolve nặng ~0.5-3s. Chạy đồng bộ sẽ đóng băng tab, người dùng tưởng
-       treo. Worker được DỰNG TỪ CHÍNH makeEngine.toString() nên chạy đúng mã
-       nguồn với main thread — không có bản sao để lệch, và vẫn hoạt động khi mở
-       HTML bằng file:// (không cần file .worker.js riêng).
-
-       Trả về Promise<result|null>. null = không dựng được worker (trình duyệt
-       chặn file://, CSP…) hoặc quá hạn → caller tự chạy đồng bộ. */
     function spawnWorker(msg, opt) {
       opt = opt || {};
       return new Promise(function (resolve) {
@@ -579,54 +823,50 @@
       opt = opt || {};
       return spawnWorker({
         cmd: 'solve', id: 1, tubes: tubes, cap: CAP, unk: UNK,
-        maxStates: opt.maxStates || 300000,
-        budgetMs: opt.budgetMs || 8000
+        maxStates: opt.maxStates || 320000,
+        budgetMs: opt.budgetMs || 8000,
+        weight: opt.weight || 1.0
       }, opt);
     }
-    /* ---------- Suy luận ô ? trong worker ----------
-       deductUnknowns thử hàng trăm cách gán, mỗi cách một exactSolve — chạy
-       đồng bộ treo UI nhiều giây. Worker dùng cùng mã nguồn (workerSource)
-       nên kết quả không lệch với main thread. */
     function deductInWorker(tubes, opt, paletteIds) {
       opt = opt || {};
       return spawnWorker({
         cmd: 'deduct', id: 2, tubes: tubes, cap: CAP, unk: UNK,
         paletteIds: paletteIds || [],
-        budget: opt.budget || 8000, maxStates: opt.maxStates || 300000,
+        budget: opt.budget || 10000, maxStates: opt.maxStates || 320000,
         tryCount: opt.tryCount || 24, topK: opt.topK || 8,
-        screenStates: opt.screenStates || 60000
-      }, { workerTimeoutMs: opt.workerTimeoutMs || Math.max(30000, (opt.budget || 8000) + 10000) });
+        screenStates: opt.screenStates || 80000
+      }, { workerTimeoutMs: opt.workerTimeoutMs || Math.max(30000, (opt.budget || 10000) + 10000) });
     }
 
     return {
       CAP: CAP, UNK: UNK, VERSION: VERSION,
       clone: clone, topValue: topValue, topRun: topRun,
       isComplete: isComplete, isSolved: isSolved, validMove: validMove,
-      legalMoves: legalMoves, applyMove: applyMove, findAllUnknowns: findAllUnknowns,
+      legalMoves: legalMoves, applyMove: applyMove, applyMoveClone: applyMoveClone,
+      findAllUnknowns: findAllUnknowns, findAllExposedUnknowns: findAllExposedUnknowns,
+      findExposedUnknown: findExposedUnknown,
+      stateKeyCanon: stateKeyCanon, validateBoard: validateBoard,
+      buildContingencyRules: buildContingencyRules,
       heuristic: heuristic, rankScore: rankScore, isStuckFull: isStuckFull,
       exactSolve: exactSolve, solveInWorker: solveInWorker,
-      deductUnknowns: deductUnknowns, deductInWorker: deductInWorker, diagnoseDeadBoard: diagnoseDeadBoard,
+      deductUnknowns: deductUnknowns, deductInWorker: deductInWorker,
+      beamSearchReveal: beamSearchReveal, safePrefixReveal: safePrefixReveal,
+      diagnoseDeadBoard: diagnoseDeadBoard,
       countColorInState: countColorInState,
       knownVerdict: knownVerdict, isKnownDead: isKnownDead,
       clearWinMemo: clearWinMemo, resetAll: resetAll,
-      // nội bộ, hữu ích cho test
-      _flat: { flatEncode: flatEncode, flatFromIds: flatFromIds, flatKey: flatKey, flatH: flatH,
-               flatSolved: flatSolved, flatMoves: flatMoves, flatApply: flatApply, flatLen: flatLen,
-               flatFull: flatFull, flatCodeOf: flatCodeOf }
+      _flat: {
+        flatEncode: flatEncode, flatFromIds: flatFromIds, flatKey: flatKey,
+        flatCanonKey: flatCanonKey, flatH: flatH,
+        flatSolved: flatSolved, flatMoves: flatMoves, flatApply: flatApply, flatLen: flatLen,
+        flatFull: flatFull, flatCodeOf: flatCodeOf
+      }
     };
   }
 
-  /* ---------------------------------------------------------------------
-     WORKER SOURCE (Giai đoạn 2)
-     Dựng từ CHÍNH các hàm của module này qua Function.prototype.toString(),
-     nên worker và main thread dùng cùng một mã nguồn — không có bản sao để
-     lệch. Nhờ vậy mở 1 file là đủ, không cần file .worker.js riêng, và vẫn
-     chạy được khi mở HTML bằng file://.
-     --------------------------------------------------------------------- */
   function workerSource() {
     var parts = [];
-    // makeEngine.toString() tham chiếu 2 hằng ở cấp module, phải khai báo lại
-    // trong preamble của worker, nếu không worker sẽ ném ReferenceError.
     parts.push('var FLAT_EMPTY = ' + FLAT_EMPTY + ';');
     parts.push('var VERSION = "' + VERSION + '";');
     parts.push(makeEngine.toString());
@@ -637,7 +877,7 @@
       '  var d=e.data||{};',
       '  if(d.cmd==="solve"){',
       '    var eng=makeEngine({CAP:(d.cap||4),UNK:(d.unk===undefined?"unknown":d.unk)});',
-      '    var r=eng.exactSolve(d.tubes,{maxStates:d.maxStates,deadline:Date.now()+(d.budgetMs||4000)});',
+      '    var r=eng.exactSolve(d.tubes,{maxStates:d.maxStates,deadline:Date.now()+(d.budgetMs||6000),weight:d.weight||1.0});',
       '    self.postMessage({id:d.id,result:r});',
       '  }',
       '  if(d.cmd==="deduct"){',

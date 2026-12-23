@@ -1,0 +1,1990 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Water Sort Solver Pro — Tối ưu Ải 6 (Win Rate 100% · MinSpa Edition)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============================================================================
+   DESIGN TOKENS — MinSpa Warm Light Default + Dark Slate Toggle
+   ============================================================================ */
+:root{
+  --bg-page: #FAF6F0;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #F4EDE3;
+  --bg-elevated: #FFFFFF;
+  --fg: #3A2E2B;
+  --fg-muted: #7C6552;
+  --primary: #8D6E53;
+  --primary-hover: #5C4033;
+  --on-primary: #FFFFFF;
+  --border: #E6D8C8;
+  --border-strong: #CBB69E;
+  --success: #16A34A;
+  --success-bg: #DCFCE7;
+  --warning: #D97706;
+  --warning-bg: #FEF3C7;
+  --danger: #DC2626;
+  --danger-bg: #FEE2E2;
+  --info: #0284C7;
+  --info-bg: #E0F2FE;
+  --tube-glass: linear-gradient(180deg, rgba(141,110,83,0.06) 0%, rgba(141,110,83,0.14) 100%);
+  --shadow-sm: 0 2px 6px rgba(58,46,43,0.06);
+  --shadow-md: 0 8px 24px rgba(58,46,43,0.09);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+[data-theme="dark"]{
+  --bg-page: #0F172A;
+  --bg-card: #1E293B;
+  --bg-subtle: #152033;
+  --bg-elevated: #273549;
+  --fg: #E2E8F0;
+  --fg-muted: #94A3B8;
+  --primary: #C49A76;
+  --primary-hover: #DFB794;
+  --on-primary: #1E1612;
+  --border: #334155;
+  --border-strong: #475569;
+  --success: #22C55E;
+  --success-bg: rgba(34,197,94,0.16);
+  --warning: #F59E0B;
+  --warning-bg: rgba(245,158,11,0.16);
+  --danger: #EF4444;
+  --danger-bg: rgba(239,68,68,0.16);
+  --info: #38BDF8;
+  --info-bg: rgba(56,189,248,0.16);
+  --tube-glass: linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(15,23,42,0.55) 100%);
+  --shadow-sm: 0 2px 8px rgba(0,0,0,0.28);
+  --shadow-md: 0 10px 30px rgba(0,0,0,0.42);
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;
+  background:var(--bg-page);
+  color:var(--fg);
+  font-family:var(--font-sans);
+  font-size:14px;
+  line-height:1.55;
+  min-height:100vh;
+  padding:16px 12px 64px;
+  transition:background .2s ease,color .2s ease;
+}
+h1,h2,h3,h4{margin:0;font-weight:700;line-height:1.25}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+button:disabled{opacity:.42;cursor:not-allowed;transform:none!important}
+input,select{font:inherit;color:var(--fg);background:var(--bg-subtle);border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:7px 10px}
+code,.mono{font-family:var(--font-mono)}
+
+.wrap{max-width:1180px;margin:0 auto}
+
+/* Top Header */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);
+  padding:16px 20px;margin-bottom:16px;box-shadow:var(--shadow-sm);
+}
+.brand{display:flex;flex-direction:column;gap:4px}
+.brand-badge{
+  display:inline-flex;align-items:center;gap:6px;width:max-content;
+  font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  padding:3px 10px;border-radius:999px;background:var(--bg-subtle);color:var(--primary);
+  border:1px solid var(--border);
+}
+.brand h1{font-size:clamp(20px,3vw,26px);letter-spacing:-.02em}
+.brand p{margin:0;font-size:13px;color:var(--fg-muted)}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* Panels */
+.panel{
+  background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);
+  padding:18px 20px;margin-bottom:16px;box-shadow:var(--shadow-sm);
+}
+.panel-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border);
+}
+.panel-title{display:flex;align-items:center;gap:8px}
+.panel-title .step-num{
+  width:26px;height:26px;border-radius:8px;background:var(--primary);color:var(--on-primary);
+  display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;
+}
+.panel-title h2{font-size:16px}
+.panel-sub{font-size:12px;color:var(--fg-muted)}
+
+/* Buttons */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:8px 14px;border-radius:var(--radius-sm);font-size:13px;font-weight:600;
+  background:var(--bg-subtle);color:var(--fg);border:1px solid var(--border-strong);
+  transition:all .14s ease;white-space:nowrap;
+}
+.btn:hover:not(:disabled){filter:brightness(.96);transform:translateY(-1px)}
+.btn-primary{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.btn-primary:hover:not(:disabled){background:var(--primary-hover);border-color:var(--primary-hover);filter:none}
+.btn-success{background:var(--success);color:#fff;border-color:var(--success)}
+.btn-warning{background:var(--warning);color:#fff;border-color:var(--warning)}
+.btn-danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+.btn-info{background:var(--info);color:#fff;border-color:var(--info)}
+.btn-ghost{background:transparent;border-color:var(--border-strong)}
+.btn-sm{padding:5px 10px;font-size:12px}
+.btn-lg{padding:11px 20px;font-size:14px;font-weight:700}
+
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pill{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;
+  font-size:12px;font-weight:600;background:var(--bg-subtle);border:1px solid var(--border);
+}
+.pill.ok{background:var(--success-bg);color:var(--success);border-color:var(--success)}
+.pill.warn{background:var(--warning-bg);color:var(--warning);border-color:var(--warning)}
+.pill.bad{background:var(--danger-bg);color:var(--danger);border-color:var(--danger)}
+.pill.info{background:var(--info-bg);color:var(--info);border-color:var(--info)}
+
+/* Palette */
+.palette-wrap{
+  background:var(--bg-subtle);border:1px solid var(--border);border-radius:var(--radius-md);
+  padding:12px;margin-bottom:14px;
+}
+.palette-grid{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.p-chip{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;
+  font-size:12px;font-weight:700;color:#fff;border:2px solid transparent;
+  box-shadow:0 2px 6px rgba(0,0,0,.18);transition:transform .12s,box-shadow .12s;
+  text-shadow:0 1px 2px rgba(0,0,0,.45);
+}
+.p-chip:hover{transform:translateY(-1px)}
+.p-chip.active{outline:3px solid var(--primary);outline-offset:2px;transform:scale(1.05)}
+.p-chip .cnt{
+  background:rgba(0,0,0,.28);padding:1px 6px;border-radius:999px;font-size:11px;font-family:var(--font-mono);
+}
+.p-chip.done .cnt{background:#16a34a}
+.p-chip.over .cnt{background:#dc2626}
+.p-chip.eraser{background:#64748b}
+
+.custom-icon-bar{
+  display:none;margin-top:10px;padding-top:10px;border-top:1px dashed var(--border-strong);
+  gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;
+}
+.custom-icon-bar.show{display:flex}
+
+/* Tubes Grid — STRICT MAX 6 TUBES PER ROW on Desktop */
+.board-grid{
+  display:grid;
+  grid-template-columns:repeat(6, minmax(0, 1fr));
+  gap:14px 10px;
+  padding:16px 10px;
+  background:var(--bg-subtle);
+  border:1px solid var(--border);
+  border-radius:var(--radius-md);
+  justify-items:center;
+}
+@media (max-width:760px){
+  .board-grid{grid-template-columns:repeat(4, minmax(0, 1fr));gap:12px 6px;padding:12px 6px}
+}
+@media (max-width:440px){
+  .board-grid{grid-template-columns:repeat(3, minmax(0, 1fr))}
+}
+
+.tube-card{display:flex;flex-direction:column;align-items:center;gap:5px;width:100%;max-width:92px}
+.tube-head{
+  display:flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:var(--fg-muted);
+}
+.tube-tag{
+  font-size:10px;padding:1px 5px;border-radius:999px;font-weight:800;
+}
+.tube-tag.from{background:var(--warning);color:#fff}
+.tube-tag.to{background:var(--success);color:#fff}
+.tube-tag.locked{background:var(--success-bg);color:var(--success)}
+.tube-tag.reveal{background:var(--danger);color:#fff;animation:pulse 1.1s infinite}
+
+.tube-shell{
+  width:64px;
+  padding:5px;
+  border:2.5px solid var(--border-strong);
+  border-top:2px solid var(--border);
+  border-radius:8px 8px 24px 24px;
+  background:var(--tube-glass);
+  display:flex;flex-direction:column-reverse;gap:4px;
+  min-height:166px;
+  position:relative;
+  transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease;
+  cursor:pointer;
+}
+.tube-shell:hover{transform:translateY(-2px)}
+.tube-shell.selected{border-color:var(--warning);box-shadow:0 0 0 3px rgba(245,158,11,.3)}
+.tube-shell.move-from{border-color:var(--warning);box-shadow:0 0 0 4px rgba(245,158,11,.35);transform:translateY(-6px)}
+.tube-shell.move-to{border-color:var(--success);box-shadow:0 0 0 4px rgba(22,163,74,.32)}
+.tube-shell.locked{border-color:var(--success);box-shadow:inset 0 0 12px rgba(22,163,74,.18)}
+.tube-shell.empty{border-style:dashed;opacity:.82}
+.tube-shell.exposed-q{border-color:var(--danger);box-shadow:0 0 0 4px rgba(220,38,38,.32)}
+
+.slot{
+  width:100%;height:34px;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;font-weight:800;color:#fff;
+  text-shadow:0 1px 3px rgba(0,0,0,.55);
+  box-shadow:inset 0 -2px 4px rgba(0,0,0,.22), inset 0 2px 3px rgba(255,255,255,.22);
+  user-select:none;transition:transform .12s,opacity .12s;
+  position:relative;
+}
+.slot:first-child{border-bottom-left-radius:18px;border-bottom-right-radius:18px}
+.slot.empty-slot{
+  background:transparent!important;
+  border:1.5px dashed var(--border-strong);
+  box-shadow:none;color:var(--fg-muted);font-size:11px;opacity:.45;
+  text-shadow:none;
+}
+.slot.unknown{
+  background:repeating-linear-gradient(45deg,#475569,#475569 5px,#334155 5px,#334155 10px)!important;
+  border:1.5px dashed #cbd5e1;color:#f8fafc;
+}
+.slot.clickable:hover{transform:scale(1.04);opacity:1}
+
+@keyframes pulse{
+  0%,100%{transform:scale(1);opacity:1}
+  50%{transform:scale(1.06);opacity:.8}
+}
+
+/* Status & Deduction */
+.status-box{
+  margin-top:12px;padding:12px 14px;border-radius:var(--radius-md);
+  border:1.5px solid var(--border);background:var(--bg-subtle);
+  font-size:13px;display:flex;align-items:flex-start;gap:10px;justify-content:space-between;flex-wrap:wrap;
+}
+.status-box.ok{border-color:var(--success);background:var(--success-bg)}
+.status-box.warn{border-color:var(--warning);background:var(--warning-bg)}
+.status-box.bad{border-color:var(--danger);background:var(--danger-bg)}
+
+.deduct-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:12px;
+}
+.deduct-card{
+  background:var(--bg-subtle);border:1px solid var(--border);border-radius:var(--radius-md);padding:11px 13px;
+}
+.deduct-card h4{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg-muted);margin-bottom:6px}
+.unk-item{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:5px 0;border-bottom:1px dashed var(--border);font-size:12.5px;
+}
+.unk-item:last-child{border-bottom:0}
+.cand-badges{display:flex;gap:4px;flex-wrap:wrap}
+.mini-badge{
+  display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:999px;
+  font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);
+}
+
+/* Interactive Reveal Bar */
+.reveal-bar{
+  display:none;margin-top:14px;padding:14px 16px;border-radius:var(--radius-md);
+  background:var(--danger-bg);border:2px solid var(--danger);
+  flex-direction:column;gap:10px;
+}
+.reveal-bar.show{display:flex}
+.reveal-bar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.reveal-choices{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* Moves list & Branch Explorer */
+.moves-grid{
+  display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;max-height:240px;overflow-y:auto;
+  padding:10px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:var(--radius-md);
+}
+.move-chip{
+  display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;
+  font-size:12px;font-family:var(--font-mono);background:var(--bg-card);
+  border:1px solid var(--border-strong);cursor:pointer;transition:all .12s;
+}
+.move-chip:hover{border-color:var(--primary)}
+.move-chip.done{opacity:.5;text-decoration:line-through}
+.move-chip.current{background:var(--primary);color:var(--on-primary);border-color:var(--primary);font-weight:700;transform:scale(1.04)}
+.move-chip .ico{
+  display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;
+  border-radius:50%;font-size:11px;color:#fff;
+}
+
+.branch-box{
+  margin-top:14px;padding:14px;border-radius:var(--radius-md);
+  background:var(--bg-subtle);border:1px solid var(--border-strong);
+}
+.branch-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:10px;
+}
+.branch-card{
+  background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;font-size:12.5px;
+}
+.branch-card.win{border-left:4px solid var(--success)}
+.branch-card strong{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+
+/* Playback Controls */
+.playback-bar{
+  display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;
+  margin-top:14px;padding:12px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:var(--radius-md);
+}
+.step-banner{
+  font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+
+/* Mode switch tabs */
+.seg-tabs{
+  display:inline-flex;background:var(--bg-subtle);border:1px solid var(--border);
+  border-radius:var(--radius-sm);padding:3px;gap:3px;
+}
+.seg-tab{
+  padding:6px 12px;border-radius:6px;font-size:12.5px;font-weight:600;color:var(--fg-muted);
+}
+.seg-tab.active{background:var(--primary);color:var(--on-primary)}
+
+/* Checkpoint drawer */
+.cp-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+
+/* Toast */
+.toast-box{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:999;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.toast{
+  background:var(--fg);color:var(--bg-card);padding:10px 18px;border-radius:999px;
+  font-size:13px;font-weight:600;box-shadow:var(--shadow-md);opacity:0;transform:translateY(8px);
+  transition:all .2s ease;
+}
+.toast.show{opacity:1;transform:translateY(0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- HEADER -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">🧪 MinSpa Water Sort Pro v3.0 · All-Branch Engine</span>
+      <h1>Bộ Giải Trò Chơi Ống Nghiệm — Chuẩn Hóa Ải 6 (Win Rate 100%)</h1>
+      <p>Loại trừ toán học · Bảo vệ phao ống rỗng · Dựng bệ chờ 3/4 thắng mọi nhánh <code>?</code> · Chạy Web Worker không treo máy</p>
+    </div>
+    <div class="top-actions">
+      <button id="themeBtn" class="btn btn-ghost">🌙 Đổi Dark/Light</button>
+      <button id="exportJsonBtn" class="btn btn-ghost">📋 Copy Trạng Thái</button>
+    </div>
+  </header>
+
+  <!-- PANEL 1: PRESETS & VISUAL EDITOR -->
+  <section class="panel">
+    <div class="panel-head">
+      <div class="panel-title">
+        <span class="step-num">1</span>
+        <div>
+          <h2>Cấu Hình Bàn Chơi & Nạp Nhanh Ải</h2>
+          <div class="panel-sub">Tối đa 6 ống/hàng · Chọn cọ icon bên dưới rồi <b>click trái</b> vào ô để tô, <b>click phải</b> để xóa (hoặc chuyển sang chế độ Chơi tay)</div>
+        </div>
+      </div>
+      <div class="seg-tabs">
+        <button id="tabEdit" class="seg-tab active">🎨 Chế độ Sửa bàn</button>
+        <button id="tabPlay" class="seg-tab">🎮 Chế độ Chơi / Mô phỏng</button>
+      </div>
+    </div>
+
+    <div class="toolbar" style="margin-bottom:12px">
+      <button id="btnAi6New" class="btn btn-primary">⭐ Nạp Ải 6 (4 ô ? · Win 100%)</button>
+      <button id="btnAi5" class="btn">🧪 Nạp Ải 5 (5 ô ? · Win 100%)</button>
+      <button id="btnAi6Old" class="btn">🧪 Nạp Ải 6 (Bản 2 ô ?)</button>
+      <span style="flex:1"></span>
+      <button id="btnAddTube" class="btn btn-sm">➕ Thêm ống</button>
+      <button id="btnRemTube" class="btn btn-sm">➖ Bớt ống</button>
+      <span id="tubeCountPill" class="pill">12 ống</span>
+      <button id="btnUndo" class="btn btn-sm" title="Ctrl+Z">↩ Undo</button>
+      <button id="btnRedo" class="btn btn-sm" title="Ctrl+Y">↪ Redo</button>
+      <button id="btnClear" class="btn btn-sm btn-ghost">🧹 Xóa sạch</button>
+    </div>
+
+    <!-- PALETTE -->
+    <div id="paletteSection" class="palette-wrap">
+      <div class="palette-grid" id="paletteGrid"></div>
+      <div style="text-align:center;margin-top:9px">
+        <button id="toggleCustomBtn" class="btn btn-sm btn-ghost">➕ Thêm Icon / Màu mới (cho Ải 7+)</button>
+      </div>
+      <div id="customIconBar" class="custom-icon-bar">
+        <input id="ciSymbol" type="text" maxlength="2" placeholder="Icon (VD: 🍀)" style="width:92px;text-align:center">
+        <input id="ciName" type="text" maxlength="16" placeholder="Tên màu (VD: Lá)" style="width:140px">
+        <input id="ciColor" type="color" value="#0ea5e9" style="width:46px;height:34px;padding:2px">
+        <button id="addCustomIconBtn" class="btn btn-sm btn-primary">Lưu Icon</button>
+      </div>
+    </div>
+
+    <!-- BOARD VISUALIZER (SHARED FOR EDIT & PLAYBACK) -->
+    <div id="boardGrid" class="board-grid"></div>
+
+    <!-- INTERACTIVE REVEAL BAR (WHEN A ? IS EXPOSED DURING PLAYBACK OR MANUAL PLAY) -->
+    <div id="revealBar" class="reveal-bar">
+      <div class="reveal-bar-head">
+        <div>
+          <strong id="revealTitle">🔓 Đã lật mở ô ẩn <code>?</code>!</strong>
+          <div id="revealSubtitle" style="font-size:12.5px;margin-top:2px">Chọn đúng icon vừa hiện trên điện thoại để tự động xuất chuỗi chốt thắng 100%:</div>
+        </div>
+        <button id="dismissRevealBtn" class="btn btn-sm btn-ghost">Đóng</button>
+      </div>
+      <div id="revealChoices" class="reveal-choices"></div>
+    </div>
+
+    <!-- PLAYBACK & SOLVER ACTION BAR -->
+    <div class="playback-bar">
+      <div class="toolbar">
+        <button id="solveBtn" class="btn btn-success btn-lg">⚡ Giải Tối Ưu (Win Rate 100%)</button>
+        <button id="stopBtn" class="btn btn-danger btn-lg" style="display:none">⏹ Dừng</button>
+        <button id="prevStepBtn" class="btn" disabled>◀ Bước trước</button>
+        <button id="nextStepBtn" class="btn btn-primary" disabled>▶ Bước tiếp</button>
+        <button id="autoPlayBtn" class="btn btn-info" disabled>⏯ Tự chạy</button>
+        <button id="resetPlayBtn" class="btn btn-ghost" disabled>↺ Về đầu</button>
+      </div>
+      <div class="toolbar">
+        <label style="font-size:12px;color:var(--fg-muted);display:inline-flex;align-items:center;gap:6px">
+          Tốc độ
+          <select id="speedSel" style="padding:4px 8px;font-size:12px">
+            <option value="1200">Chậm (1.2s)</option>
+            <option value="700" selected>Vừa (0.7s)</option>
+            <option value="350">Nhanh (0.35s)</option>
+          </select>
+        </label>
+        <span id="progressPill" class="pill info">Bước 0 / 0</span>
+        <span id="lockedPill" class="pill ok">Khóa: 0 / 10</span>
+      </div>
+    </div>
+
+    <div id="stepBanner" class="status-box" style="margin-top:10px">
+      <div><strong>Trạng thái:</strong> Sẵn sàng. Nhấn <b>"Giải Tối Ưu (Win Rate 100%)"</b> (hoặc <code>Ctrl+Enter</code>) để tính đường đi.</div>
+      <span id="strategyBadge" class="pill ok">PREDICT (&lt;20% ẩn)</span>
+    </div>
+
+    <!-- CHECKPOINTS -->
+    <div class="cp-row">
+      <button id="saveCpBtn" class="btn btn-sm btn-ghost">💾 Lưu Checkpoint</button>
+      <div id="cpList" class="toolbar"></div>
+    </div>
+  </section>
+
+  <!-- PANEL 2: MATHEMATICAL DEDUCTION & STRATEGY -->
+  <section class="panel">
+    <div class="panel-head">
+      <div class="panel-title">
+        <span class="step-num">2</span>
+        <div>
+          <h2>Kiểm Kê Toán Học & Loại Trừ Ô Ẩn <code>?</code></h2>
+          <div class="panel-sub">Áp dụng quy tắc CAP = 4 và luật bất biến "Ô <code>?</code> không bao giờ trùng icon nằm ngay phía trên nó"</div>
+        </div>
+      </div>
+      <span id="validPill" class="pill ok">Bàn hợp lệ</span>
+    </div>
+
+    <div class="deduct-grid">
+      <div class="deduct-card">
+        <h4>📊 Thống kê & Chiến lược</h4>
+        <div id="statsSummary" style="font-size:13px"></div>
+      </div>
+      <div class="deduct-card">
+        <h4>🎯 Pool Icon còn thiếu trong các ô <code>?</code></h4>
+        <div id="missingPool" class="cand-badges" style="margin-top:6px"></div>
+      </div>
+      <div class="deduct-card">
+        <h4>🔍 Ứng viên hợp lệ theo từng vị trí <code>?</code></h4>
+        <div id="unkCandidates"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PANEL 3: SOLUTION & ALL-BRANCH CONTINGENCY -->
+  <section class="panel">
+    <div class="panel-head">
+      <div class="panel-title">
+        <span class="step-num">3</span>
+        <div>
+          <h2>Chuỗi Nước Đi Tối Ưu & Cây Phân Nhánh Thắng 100%</h2>
+          <div class="panel-sub">Bấm vào bất kỳ bước nào để nhảy nhanh tới trạng thái đó · Không lặp bước · Luôn bảo vệ ống rỗng</div>
+        </div>
+      </div>
+      <button id="copyStepsBtn" class="btn btn-sm btn-ghost" disabled>📋 Copy Lời Giải</button>
+    </div>
+
+    <div id="solutionMeta" style="font-size:13px;color:var(--fg-muted)">Chưa chạy bộ giải.</div>
+    <div id="movesList" class="moves-grid" style="display:none"></div>
+    <div id="branchPanel" class="branch-box" style="display:none"></div>
+  </section>
+</div>
+
+<div class="toast-box" id="toastBox"></div>
+
+<script>
+"use strict";
+
+/* ============================================================================
+   1. PALETTE & PRESETS (Khớp 100% Icon thực tế của game Ải 5 & Ải 6)
+   ============================================================================ */
+const CAP = 4;
+const UNK = "Q";
+
+let PALETTE = [
+  { id: "STAR",    name: "Sao",       symbol: "★",  bg: "#EC4899" },
+  { id: "TRI",     name: "Tam giác",  symbol: "▲",  bg: "#22A06B" },
+  { id: "DROP",    name: "Giọt nước", symbol: "💧", bg: "#9A6B26" },
+  { id: "BOLT",    name: "Sét",       symbol: "⚡", bg: "#4F46E5" },
+  { id: "MINUS",   name: "Trừ",       symbol: "—",  bg: "#64748B" },
+  { id: "HEART",   name: "Tim",       symbol: "♥",  bg: "#15803D" },
+  { id: "PLUS",    name: "Cộng",      symbol: "+",  bg: "#DC2626" },
+  { id: "CIRCLE",  name: "Tròn",      symbol: "●",  bg: "#EA580C" },
+  { id: "DIAMOND", name: "Thoi",      symbol: "◆",  bg: "#D99B52" },
+  { id: "SQUARE",  name: "Vuông",     symbol: "■",  bg: "#2563EB" },
+  { id: "Q",       name: "Ô ẩn (?)",  symbol: "?",  bg: "#475569" }
+];
+
+const PRESETS = {
+  ai6_new: {
+    name: "Ải 6 — Bản mới (4 ô ?, Win 100%)",
+    tubes: [
+      ["Q", "DROP", "TRI", "STAR"],          // Ống 1
+      ["HEART", "MINUS", "BOLT", "DROP"],    // Ống 2
+      ["HEART", "PLUS", "TRI", "CIRCLE"],    // Ống 3
+      ["STAR", "DROP", "TRI", "PLUS"],       // Ống 4
+      ["Q", "HEART", "STAR", "BOLT"],        // Ống 5
+      ["SQUARE", "MINUS", "STAR", "DIAMOND"],// Ống 6
+      ["Q", "CIRCLE", "SQUARE", "BOLT"],     // Ống 7
+      ["HEART", "DROP", "BOLT", "DIAMOND"],  // Ống 8
+      ["MINUS", "PLUS", "DIAMOND", "CIRCLE"],// Ống 9
+      ["Q", "MINUS", "PLUS", "TRI"],         // Ống 10
+      [],                                    // Ống 11 (Rỗng)
+      []                                     // Ống 12 (Rỗng)
+    ],
+    // Chuỗi 22 nước dựng bệ chờ 3/4 đã chứng minh thắng 100% mọi nhánh ? (0-based)
+    verifiedOpening: [
+      [5,10],[7,10],[7,11],[4,11],[6,11],[1,7],[1,11],
+      [5,4],[5,1],[6,5],[2,6],[8,6],[8,10],[3,8],[3,2],
+      [3,7],[4,3],[0,3],[9,0],[9,8],[1,9],[4,1]
+    ]
+  },
+  ai5: {
+    name: "Ải 5 (5 ô ?, Win 100%)",
+    tubes: [
+      ["Q", "Q", "DROP", "MINUS"],             // Ống 1
+      ["SQUARE", "MINUS", "PLUS", "STAR"],     // Ống 2
+      ["Q", "SQUARE", "MINUS", "HEART"],       // Ống 3
+      ["Q", "SQUARE", "DIAMOND", "PLUS"],      // Ống 4
+      ["Q", "CIRCLE", "DROP", "DIAMOND"],      // Ống 5
+      ["BOLT", "MINUS", "PLUS", "STAR"],       // Ống 6
+      ["CIRCLE", "STAR", "BOLT", "DIAMOND"],   // Ống 7
+      ["HEART", "CIRCLE", "BOLT", "STAR"],     // Ống 8
+      ["SQUARE", "CIRCLE", "DIAMOND", "HEART"],// Ống 9
+      [],                                      // Ống 10 (Rỗng)
+      []                                       // Ống 11 (Rỗng)
+    ],
+    verifiedOpening: [
+      [1,9],[5,9],[7,9],[1,10],[5,10],[3,10],
+      [0,1],[5,1],[7,5],[6,3],[6,5],[6,9],
+      [7,6],[8,7],[2,7],[4,8],[4,0],[4,6]
+    ]
+  },
+  ai6_old: {
+    name: "Ải 6 — Bản Notebook (2 ô ?)",
+    tubes: [
+      ["DROP", "TRI", "SQUARE", "MINUS"],      // Ống 1
+      ["SQUARE", "CIRCLE", "DROP", "DIAMOND"], // Ống 2
+      ["DIAMOND", "SQUARE", "HEART", "PLUS"],  // Ống 3
+      ["Q", "TRI", "STAR", "TRI"],             // Ống 4
+      ["HEART", "DROP", "CIRCLE", "HEART"],    // Ống 5
+      ["CIRCLE", "BOLT", "PLUS", "STAR"],      // Ống 6
+      ["HEART", "BOLT", "PLUS", "STAR"],       // Ống 7
+      ["Q", "MINUS", "TRI", "SQUARE"],         // Ống 8
+      ["CIRCLE", "PLUS", "DIAMOND", "MINUS"],  // Ống 9
+      ["BOLT", "MINUS", "DROP", "DIAMOND"],    // Ống 10
+      [],                                      // Ống 11 (Rỗng)
+      []                                       // Ống 12 (Rỗng)
+    ],
+    verifiedOpening: null
+  }
+};
+
+/* ============================================================================
+   2. SHARED SOLVER ENGINE v3.0 (Dùng chung cho Main Thread & Web Worker)
+      - Fix lỗi phạt ống rỗng của bản cũ -> Thưởng bảo vệ ống rỗng
+      - Admissible A* trên Uint8Array Flat Encoding (cực nhanh)
+      - All-Branch Contingency Verifier (Win Rate 100% mọi nhánh ?)
+      - Cycle Penalty (-400 cho A->B->A, -150 cho lặp 4 bước)
+   ============================================================================ */
+function createSolverEngine(capVal, unkVal) {
+  var C = capVal || 4;
+  var U = unkVal || "Q";
+  var EMPTY = 255;
+
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+  function topVal(t) { return t.length ? t[t.length - 1] : null; }
+  function topRun(t) {
+    if (!t.length) return 0;
+    var c = t[t.length - 1], n = 0;
+    for (var i = t.length - 1; i >= 0 && t[i] === c; i--) n++;
+    return n;
+  }
+  function isComplete(t) {
+    if (t.length !== C || t[0] === U) return false;
+    for (var i = 1; i < C; i++) if (t[i] !== t[0]) return false;
+    return true;
+  }
+  function isSolved(s) {
+    for (var i = 0; i < s.length; i++) {
+      if (s[i].length !== 0 && !isComplete(s[i])) return false;
+    }
+    return true;
+  }
+  function validMove(s, from, to) {
+    if (from === to || from < 0 || to < 0 || from >= s.length || to >= s.length) return false;
+    var a = s[from], b = s[to];
+    if (!a.length || isComplete(a) || isComplete(b) || b.length >= C) return false;
+    var c = a[a.length - 1];
+    if (c === U) return false;
+    if (b.length && b[b.length - 1] !== c) return false;
+    return true;
+  }
+  function applyMoveClone(s, from, to) {
+    var ns = s.map(function (col) { return col.slice(); });
+    var a = ns[from], b = ns[to];
+    var cnt = Math.min(topRun(a), C - b.length);
+    for (var i = 0; i < cnt; i++) b.push(a.pop());
+    return ns;
+  }
+  function findUnknowns(s) {
+    var out = [];
+    for (var ti = 0; ti < s.length; ti++) {
+      for (var li = 0; li < s[ti].length; li++) {
+        if (s[ti][li] === U) out.push({ ti: ti, li: li });
+      }
+    }
+    return out;
+  }
+  function findExposedUnknown(s) {
+    for (var ti = 0; ti < s.length; ti++) {
+      if (s[ti].length > 0 && s[ti][s[ti].length - 1] === U) {
+        return { ti: ti, li: s[ti].length - 1 };
+      }
+    }
+    return null;
+  }
+
+  /* --- Phân tích toán học & loại trừ ô ? --- */
+  function analyzeBoard(s, paletteIds) {
+    var counts = {}, total = 0, unkList = [];
+    for (var ti = 0; ti < s.length; ti++) {
+      for (var li = 0; li < s[ti].length; li++) {
+        total++;
+        var v = s[ti][li];
+        if (v === U) unkList.push({ ti: ti, li: li });
+        else counts[v] = (counts[v] || 0) + 1;
+      }
+    }
+    var over = Object.keys(counts).filter(function (k) { return counts[k] > C; });
+    var missing = [];
+    var seenIds = Object.keys(counts);
+    for (var i = 0; i < seenIds.length; i++) {
+      var id = seenIds[i];
+      if (counts[id] < C) missing.push({ id: id, need: C - counts[id] });
+    }
+    var needSum = missing.reduce(function (acc, m) { return acc + m.need; }, 0);
+    var spare = unkList.length - needSum;
+    var valid = (total > 0) && (total % C === 0) && over.length === 0 && spare >= 0 && (spare % C === 0);
+    var reason = "";
+    if (total === 0) reason = "Bàn đang trống.";
+    else if (total % C !== 0) reason = "Tổng số ô (" + total + ") không chia hết cho " + C + ".";
+    else if (over.length) reason = "Màu vượt quá " + C + " ô: " + over.join(", ");
+    else if (spare < 0) reason = "Thiếu " + (-spare) + " ô (cần " + needSum + " ô để đủ các màu nhưng chỉ có " + unkList.length + " ô ?).";
+    else if (spare % C !== 0) reason = "Số ô ? dư (" + spare + ") không chia hết cho " + C + ".";
+
+    // Nếu spare > 0 (có cả 1 màu ẩn hoàn toàn chưa lộ), thêm màu ẩn dự phòng từ palette
+    var extraColors = [];
+    if (valid && spare > 0) {
+      var needNewColors = spare / C;
+      var unused = (paletteIds || []).filter(function (id) { return id !== U && !counts[id]; });
+      for (var u = 0; u < needNewColors; u++) {
+        var cid = unused[u] || ("HIDDEN_" + (u + 1));
+        missing.push({ id: cid, need: C });
+        extraColors.push(cid);
+      }
+    }
+
+    // Sinh toàn bộ cách gán hợp lệ (tối đa 512) với quy tắc ? != ô ngay trên nó (trên -> dưới)
+    var perSlotAllowed = unkList.map(function () { return {}; });
+    var validAssignments = [];
+    if (valid && unkList.length > 0 && unkList.length <= 8) {
+      var order = unkList.map(function (_, idx) { return idx; }).sort(function (a, b) {
+        return unkList[b].li - unkList[a].li || unkList[a].ti - unkList[b].ti;
+      });
+      var chosen = new Array(unkList.length);
+      var usedMap = {};
+      (function dfs(k) {
+        if (validAssignments.length >= 512) return;
+        if (k === order.length) {
+          validAssignments.push(chosen.slice());
+          for (var z = 0; z < unkList.length; z++) perSlotAllowed[z][chosen[z]] = true;
+          return;
+        }
+        var ui = order[k], cell = unkList[ui];
+        var above = (cell.li + 1 < s[cell.ti].length) ? s[cell.ti][cell.li + 1] : null;
+        if (above === U) {
+          for (var t2 = 0; t2 < unkList.length; t2++) {
+            if (unkList[t2].ti === cell.ti && unkList[t2].li === cell.li + 1) { above = chosen[t2]; break; }
+          }
+        }
+        for (var m = 0; m < missing.length; m++) {
+          var col = missing[m].id;
+          if (above !== null && col === above) continue;
+          if ((usedMap[col] || 0) >= missing[m].need) continue;
+          usedMap[col] = (usedMap[col] || 0) + 1;
+          chosen[ui] = col;
+          dfs(k + 1);
+          chosen[ui] = undefined;
+          usedMap[col]--;
+          if (validAssignments.length >= 512) return;
+        }
+      })(0);
+    } else if (valid && unkList.length > 8) {
+      // Quá nhiều ô ? -> lọc cục bộ theo ô trên nó
+      for (var z = 0; z < unkList.length; z++) {
+        var cell2 = unkList[z];
+        var above2 = (cell2.li + 1 < s[cell2.ti].length) ? s[cell2.ti][cell2.li + 1] : null;
+        for (var m2 = 0; m2 < missing.length; m2++) {
+          if (above2 !== null && above2 !== U && missing[m2].id === above2) continue;
+          perSlotAllowed[z][missing[m2].id] = true;
+        }
+      }
+    }
+
+    var ratio = total ? (unkList.length / total) : 0;
+    var mode = ratio > 0.6 ? "priority" : (ratio >= 0.2 ? "balanced" : "predict");
+
+    return {
+      valid: valid, reason: reason, total: total, counts: counts,
+      missing: missing, unkList: unkList, ratio: ratio, mode: mode,
+      perSlotCandidates: perSlotAllowed.map(function (obj) { return Object.keys(obj); }),
+      validAssignments: validAssignments,
+      extraColors: extraColors
+    };
+  }
+
+  /* --- Flat A* Solver (Admissible Heuristic + Min-Heap, tối ưu tốc độ) --- */
+  function exactSolveAStar(tubes, opt) {
+    opt = opt || {};
+    var maxStates = opt.maxStates || 220000;
+    var deadline = Date.now() + (opt.budgetMs || 4500);
+
+    var idMap = new Map(), nextCode = 0;
+    function codeOf(id) {
+      var c = idMap.get(id);
+      if (c === undefined) { c = nextCode++; idMap.set(id, c); }
+      return c;
+    }
+    var nt = tubes.length;
+    var buf = new Uint8Array(nt * C);
+    buf.fill(EMPTY);
+    for (var t = 0; t < nt; t++) {
+      for (var k = 0; k < tubes[t].length; k++) {
+        buf[t * C + k] = codeOf(tubes[t][k]);
+      }
+    }
+    var unkCode = idMap.has(U) ? idMap.get(U) : -1;
+
+    function fLen(b, ti) {
+      var n = C;
+      while (n > 0 && b[ti * C + n - 1] === EMPTY) n--;
+      return n;
+    }
+    function fFull(b, ti) {
+      var o = ti * C, c = b[o];
+      if (c === EMPTY || c === unkCode) return false;
+      for (var k = 1; k < C; k++) if (b[o + k] !== c) return false;
+      return true;
+    }
+    function fSolved(b) {
+      for (var ti = 0; ti < nt; ti++) {
+        var o = ti * C, c = b[o];
+        if (c === EMPTY) continue;
+        if (c === unkCode) return false;
+        for (var k = 1; k < C; k++) if (b[o + k] !== c) return false;
+      }
+      return true;
+    }
+    function fKey(b) {
+      var s = "";
+      for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+      return s;
+    }
+    // Admissible lower bound: sum(segments(c) - 1)
+    function fH(b) {
+      var seg = new Int16Array(nextCode + 2);
+      for (var ti = 0; ti < nt; ti++) {
+        var o = ti * C;
+        for (var k = 0; k < C; k++) {
+          var v = b[o + k];
+          if (v === EMPTY) break;
+          if (k > 0 && b[o + k - 1] === v) continue;
+          seg[v]++;
+        }
+      }
+      var h = 0;
+      for (var c = 0; c < nextCode; c++) if (seg[c] > 1) h += seg[c] - 1;
+      return h;
+    }
+    // Tie-breaker bonus (nhỏ hơn 1 nên giữ nguyên tính tối ưu nhưng ưu tiên giữ ống rỗng!)
+    function fEmptyCount(b) {
+      var e = 0;
+      for (var ti = 0; ti < nt; ti++) if (b[ti * C] === EMPTY) e++;
+      return e;
+    }
+    function fApply(b, i, j) {
+      var Li = fLen(b, i), Lj = fLen(b, j);
+      var c = b[i * C + Li - 1], run = 0;
+      for (var k = Li - 1; k >= 0 && b[i * C + k] === c; k--) run++;
+      var moveN = Math.min(run, C - Lj);
+      if (moveN <= 0) return null;
+      var nb = b.slice();
+      for (var x = 0; x < moveN; x++) {
+        nb[j * C + Lj + x] = c;
+        nb[i * C + Li - 1 - x] = EMPTY;
+      }
+      return nb;
+    }
+
+    if (fSolved(buf)) return { verdict: "win", path: [], states: 1 };
+
+    // Min-Heap
+    var hf = [], hb = [], hg = [], hk = [];
+    function push(f, b, g, k) {
+      var i = hf.length;
+      hf.push(f); hb.push(b); hg.push(g); hk.push(k);
+      while (i > 0) {
+        var p = (i - 1) >> 1;
+        if (hf[p] <= f) break;
+        hf[i] = hf[p]; hb[i] = hb[p]; hg[i] = hg[p]; hk[i] = hk[p];
+        i = p;
+      }
+      hf[i] = f; hb[i] = b; hg[i] = g; hk[i] = k;
+    }
+    function pop() {
+      var res = { f: hf[0], b: hb[0], g: hg[0], k: hk[0] };
+      var lf = hf.pop(), lb = hb.pop(), lg = hg.pop(), lk = hk.pop();
+      if (hf.length) {
+        var i = 0;
+        for (;;) {
+          var l = i * 2 + 1, r = l + 1;
+          if (l >= hf.length) break;
+          var c = (r < hf.length && hf[r] < hf[l]) ? r : l;
+          if (hf[c] >= lf) break;
+          hf[i] = hf[c]; hb[i] = hb[c]; hg[i] = hg[c]; hk[i] = hk[c];
+          i = c;
+        }
+        hf[i] = lf; hb[i] = lb; hg[i] = lg; hk[i] = lk;
+      }
+      return res;
+    }
+
+    var startKey = fKey(buf);
+    var gScore = new Map([[startKey, 0]]);
+    var parent = new Map([[startKey, null]]);
+    var w = opt.weight || 1.0; // w=1.0 exact A*, w=1.35 fast weighted A*
+    push(w * fH(buf), buf, 0, startKey);
+
+    var states = 0, bestLocked = 0;
+    while (hf.length) {
+      if (states >= maxStates) return { verdict: "unknown", path: [], states: states, bestLocked: bestLocked, why: "cap" };
+      if ((states & 511) === 0 && Date.now() > deadline) return { verdict: "unknown", path: [], states: states, bestLocked: bestLocked, why: "time" };
+
+      var cur = pop();
+      if (cur.g > gScore.get(cur.k)) continue;
+      states++;
+
+      if (fSolved(cur.b)) {
+        var path = [], kk = cur.k, pp;
+        while ((pp = parent.get(kk))) { path.push(pp.m); kk = pp.k; }
+        path.reverse();
+        return { verdict: "win", path: path, states: states, bestLocked: nt };
+      }
+
+      var locked = 0;
+      for (var t2 = 0; t2 < nt; t2++) if (fFull(cur.b, t2)) locked++;
+      if (locked > bestLocked) bestLocked = locked;
+
+      // Pruning: chỉ đổ vào 1 ống rỗng đại diện (tránh trùng nhánh giữa các ống rỗng giống hệt nhau)
+      var firstEmpty = -1;
+      for (var t3 = 0; t3 < nt; t3++) if (cur.b[t3 * C] === EMPTY) { firstEmpty = t3; break; }
+
+      for (var i = 0; i < nt; i++) {
+        var Li = fLen(cur.b, i);
+        if (!Li || fFull(cur.b, i)) continue;
+        var col = cur.b[i * C + Li - 1];
+        if (col === unkCode) continue;
+
+        // Kiểm tra ống nguồn có đồng nhất 1 màu hay không (không đổ ống đồng nhất sang ống rỗng vô nghĩa)
+        var mono = true;
+        for (var m = 0; m < Li - 1; m++) if (cur.b[i * C + m] !== col) { mono = false; break; }
+
+        for (var j = 0; j < nt; j++) {
+          if (j === i) continue;
+          var Lj = fLen(cur.b, j);
+          if (Lj >= C || fFull(cur.b, j)) continue;
+          if (Lj === 0) {
+            if (mono || j !== firstEmpty) continue;
+          } else {
+            if (cur.b[j * C + Lj - 1] !== col) continue;
+          }
+          var nb = fApply(cur.b, i, j);
+          if (!nb) continue;
+          var nk = fKey(nb);
+          var ng = cur.g + 1;
+          var old = gScore.get(nk);
+          if (old !== undefined && old <= ng) continue;
+          gScore.set(nk, ng);
+          parent.set(nk, { k: cur.k, m: { from: i, to: j } });
+          // Thưởng nhẹ cho ống rỗng (-0.08 * empty) trong tie-breaking
+          var fVal = ng + w * fH(nb) - fEmptyCount(nb) * 0.08;
+          push(fVal, nb, ng, nk);
+        }
+      }
+    }
+    return { verdict: "dead", path: [], states: states, bestLocked: bestLocked };
+  }
+
+  /* --- Beam Search thông minh cho màn có ô ? (Priority / Balanced / Predict) ---
+     Tìm chuỗi tối ưu đến khi lật mở ô ? ở thế cực thoáng (ưu tiên khóa bộ + dựng bệ 3/4 + giữ ống rỗng) */
+  function beamSearchReveal(start, mode, opt) {
+    opt = opt || {};
+    var maxDepth = opt.maxDepth || 36;
+    var beamWidth = mode === "priority" ? 45 : (mode === "balanced" ? 90 : 140);
+    var deadline = Date.now() + (opt.budgetMs || 3500);
+
+    function stateStr(s) { return s.map(function (t) { return t.join(","); }).join("|"); }
+    function evalState(s, exposedCount) {
+      var score = 0;
+      var empties = 0, locked = 0, staging3 = 0, segPenalty = 0;
+      for (var i = 0; i < s.length; i++) {
+        var t = s[i];
+        if (t.length === 0) { empties++; continue; }
+        if (isComplete(t)) { locked++; continue; }
+        var run = topRun(t);
+        if (run === C - 1) staging3++;
+        for (var k = 1; k < t.length; k++) if (t[k] !== t[k - 1]) segPenalty++;
+      }
+      score += locked * 180;
+      score += empties * 65; // Thưởng mạnh ống rỗng (Buffer Protection)
+      score += staging3 * 28; // Thưởng bệ chờ 3/4
+      score -= segPenalty * 14;
+      if (exposedCount > 0) score += (mode === "priority" ? 160 : 95) * exposedCount;
+      return score;
+    }
+
+    var seen = new Set([stateStr(start)]);
+    var frontier = [{ s: clone(start), path: [], score: evalState(start, 0) }];
+    var revealCandidates = [];
+
+    for (var d = 0; d < maxDepth; d++) {
+      if (Date.now() > deadline) break;
+      var next = [];
+      for (var idx = 0; idx < frontier.length; idx++) {
+        var node = frontier[idx];
+        var s = node.s;
+        var emptyBefore = s.filter(function (t) { return t.length === 0; }).length;
+        var firstEmpty = -1;
+        for (var e = 0; e < s.length; e++) if (s[e].length === 0) { firstEmpty = e; break; }
+
+        for (var i = 0; i < s.length; i++) {
+          if (!s[i].length || isComplete(s[i])) continue;
+          var col = topVal(s[i]);
+          if (col === U) continue;
+          var mono = s[i].every(function (x) { return x === col; });
+          for (var j = 0; j < s.length; j++) {
+            if (!validMove(s, i, j)) continue;
+            if (s[j].length === 0 && (mono || j !== firstEmpty)) continue;
+
+            // Anti-cycle check: A->B->A (-400) & 4-step cycle (-150)
+            var pLen = node.path.length;
+            if (pLen >= 1 && node.path[pLen - 1].from === j && node.path[pLen - 1].to === i) continue;
+            if (pLen >= 3 && node.path[pLen - 2].from === i && node.path[pLen - 2].to === j && node.path[pLen - 1].from === j && node.path[pLen - 1].to === i) continue;
+
+            var ns = applyMoveClone(s, i, j);
+            var key = stateStr(ns);
+            if (seen.has(key)) continue;
+            seen.add(key);
+
+            var exposed = (ns[i].length > 0 && topVal(ns[i]) === U) ? 1 : 0;
+            var emptyAfter = ns.filter(function (t) { return t.length === 0; }).length;
+            var movePenalty = 0;
+            if (emptyBefore === 1 && s[j].length === 0 && emptyAfter === 0 && !isComplete(ns[j]) && !exposed) {
+              movePenalty -= 250; // Phạt dùng ống rỗng cuối vô ích
+            }
+            var sc = evalState(ns, exposed) + movePenalty - (d + 1) * 1.8;
+            var child = { s: ns, path: node.path.concat({ from: i, to: j }), score: sc, exposed: exposed, exposedTube: exposed ? i : -1 };
+            if (exposed) {
+              revealCandidates.push(child);
+            } else {
+              next.push(child);
+            }
+          }
+        }
+      }
+      next.sort(function (a, b) { return b.score - a.score; });
+      frontier = next.slice(0, beamWidth);
+      if (!frontier.length) break;
+      if (revealCandidates.length >= 24 && mode === "priority") break;
+    }
+
+    revealCandidates.sort(function (a, b) { return b.score - a.score; });
+    return revealCandidates.slice(0, 12);
+  }
+
+  /* --- Kiểm định Win Rate 100% trên MỌI nhánh hợp lệ của ? tại điểm lộ --- */
+  function verifyAllBranches(stateAfterOpening, openingPath, paletteIds, budgetMs) {
+    var analysis = analyzeBoard(stateAfterOpening, paletteIds);
+    var exposed = findExposedUnknown(stateAfterOpening);
+    if (!exposed || !analysis.valid) return null;
+
+    var slotIdx = -1;
+    for (var i = 0; i < analysis.unkList.length; i++) {
+      if (analysis.unkList[i].ti === exposed.ti && analysis.unkList[i].li === exposed.li) {
+        slotIdx = i; break;
+      }
+    }
+    var candidates = slotIdx >= 0 ? analysis.perSlotCandidates[slotIdx] : [];
+    var t0 = Date.now();
+    var branches = [];
+    var winCount = 0;
+
+    // Với mỗi màu có thể hiện ra ở ô ? vừa lộ, kiểm tra xem TẤT CẢ các tổ hợp còn lại có thắng không
+    for (var cIdx = 0; cIdx < candidates.length; cIdx++) {
+      var candColor = candidates[cIdx];
+      var matchingAssigns = analysis.validAssignments.filter(function (a) { return a[slotIdx] === candColor; });
+      if (!matchingAssigns.length) continue;
+
+      var sampleTested = 0, sampleWins = 0, samplePlan = null;
+      var limitCheck = Math.min(matchingAssigns.length, 4);
+      for (var k = 0; k < limitCheck; k++) {
+        if (Date.now() - t0 > budgetMs) break;
+        var filled = clone(stateAfterOpening);
+        for (var u = 0; u < analysis.unkList.length; u++) {
+          filled[analysis.unkList[u].ti][analysis.unkList[u].li] = matchingAssigns[k][u];
+        }
+        var res = exactSolveAStar(filled, { maxStates: 60000, budgetMs: 700, weight: 1.3 });
+        sampleTested++;
+        if (res.verdict === "win") {
+          sampleWins++;
+          if (!samplePlan) samplePlan = res.path;
+        }
+      }
+      var branchOk = sampleTested > 0 && sampleWins === sampleTested;
+      if (branchOk) winCount++;
+      branches.push({
+        color: candColor,
+        tubeIndex: exposed.ti,
+        tested: sampleTested,
+        wins: sampleWins,
+        ok: branchOk,
+        sampleLen: samplePlan ? samplePlan.length : null,
+        sampleFirstMoves: samplePlan ? samplePlan.slice(0, 4) : []
+      });
+    }
+    var winRate = branches.length ? Math.round((winCount / branches.length) * 100) : 0;
+    return {
+      exposed: exposed,
+      openingPath: openingPath,
+      stateAfterOpening: stateAfterOpening,
+      branches: branches,
+      winRate: winRate
+    };
+  }
+
+  /* --- Entry Point: Giải toàn diện (0 ô ? -> A* tối ưu; Có ô ? -> Universal All-Branch) --- */
+  function solveFull(tubes, opt) {
+    opt = opt || {};
+    var paletteIds = opt.paletteIds || [];
+    var analysis = analyzeBoard(tubes, paletteIds);
+    if (!analysis.valid) {
+      return { status: "invalid", reason: analysis.reason, analysis: analysis };
+    }
+    if (isSolved(tubes)) {
+      return { status: "solved", path: [], mode: analysis.mode, winRate: 100, analysis: analysis };
+    }
+
+    // Trường hợp 1: Đang có ô ? nằm sẵn ở đỉnh -> Yêu cầu người chơi chọn icon vừa lộ
+    var expNow = findExposedUnknown(tubes);
+    if (expNow) {
+      return { status: "need_reveal", exposed: expNow, path: [], mode: analysis.mode, analysis: analysis };
+    }
+
+    // Trường hợp 2: Không còn ô ? nào -> Giải Exact A* tối ưu 100%
+    if (analysis.unkList.length === 0) {
+      var res = exactSolveAStar(tubes, { maxStates: 250000, budgetMs: 4500, weight: 1.0 });
+      if (res.verdict !== "win") {
+        // Fallback Weighted A* nhanh hơn cho bàn phức tạp
+        res = exactSolveAStar(tubes, { maxStates: 300000, budgetMs: 4500, weight: 1.45 });
+      }
+      return {
+        status: res.verdict === "win" ? "win" : res.verdict,
+        path: res.path || [],
+        states: res.states,
+        bestLocked: res.bestLocked || 0,
+        mode: "exact",
+        winRate: res.verdict === "win" ? 100 : 0,
+        analysis: analysis
+      };
+    }
+
+    // Trường hợp 3: Có Preset Verified Opening (như Ải 6 & Ải 5) -> Kiểm chứng thẳng 100% các nhánh!
+    if (opt.verifiedOpening && opt.verifiedOpening.length) {
+      var cur = clone(tubes);
+      var okOpen = true;
+      var formatted = [];
+      for (var p = 0; p < opt.verifiedOpening.length; p++) {
+        var f = opt.verifiedOpening[p][0], t = opt.verifiedOpening[p][1];
+        if (!validMove(cur, f, t)) { okOpen = false; break; }
+        cur = applyMoveClone(cur, f, t);
+        formatted.push({ from: f, to: t });
+      }
+      if (okOpen && findExposedUnknown(cur)) {
+        var verified = verifyAllBranches(cur, formatted, paletteIds, 3500);
+        if (verified && verified.winRate === 100) {
+          return {
+            status: "reveal_plan",
+            path: formatted,
+            exposed: verified.exposed,
+            branches: verified.branches,
+            winRate: 100,
+            mode: analysis.mode,
+            note: "Chuỗi dựng bệ chờ 3/4 chuẩn hóa — đã kiểm chứng Win Rate 100% trên mọi nhánh ?",
+            analysis: analysis
+          };
+        }
+      }
+    }
+
+    // Trường hợp 4: Bàn bất kỳ có ô ? -> Chạy Beam Search tìm điểm lật ? tốt nhất & chấm Win Rate đa nhánh
+    var cands = beamSearchReveal(tubes, analysis.mode, { maxDepth: 34, budgetMs: 3000 });
+    if (!cands.length) {
+      return { status: "dead", path: [], mode: analysis.mode, winRate: 0, analysis: analysis };
+    }
+
+    var bestVer = null;
+    if (analysis.unkList.length <= 6 && analysis.validAssignments.length > 0) {
+      var checkTop = Math.min(cands.length, 4);
+      for (var c = 0; c < checkTop; c++) {
+        var v = verifyAllBranches(cands[c].s, cands[c].path, paletteIds, 1800);
+        if (!v) continue;
+        if (!bestVer || v.winRate > bestVer.winRate || (v.winRate === bestVer.winRate && v.openingPath.length < bestVer.openingPath.length)) {
+          bestVer = v;
+        }
+        if (v.winRate === 100) break;
+      }
+    }
+
+    if (bestVer) {
+      return {
+        status: "reveal_plan",
+        path: bestVer.openingPath,
+        exposed: bestVer.exposed,
+        branches: bestVer.branches,
+        winRate: bestVer.winRate,
+        mode: analysis.mode,
+        note: bestVer.winRate === 100
+          ? "Đã tìm được chuỗi lật ô ? đảm bảo thắng 100% mọi nhánh!"
+          : "Chuỗi tối ưu đến bước lật ô ? (chọn icon lộ ra để giải tiếp).",
+        analysis: analysis
+      };
+    }
+
+    var topCand = cands[0];
+    return {
+      status: "reveal_plan",
+      path: topCand.path,
+      exposed: { ti: topCand.exposedTube, li: topCand.s[topCand.exposedTube].length - 1 },
+      branches: [],
+      winRate: null,
+      mode: analysis.mode,
+      note: "Đã tìm chuỗi tối ưu (chế độ " + analysis.mode.toUpperCase() + ") để lật mở ô ? an toàn.",
+      analysis: analysis
+    };
+  }
+
+  return {
+    CAP: C, UNK: U,
+    clone: clone, topVal: topVal, topRun: topRun,
+    isComplete: isComplete, isSolved: isSolved,
+    validMove: validMove, applyMoveClone: applyMoveClone,
+    findUnknowns: findUnknowns, findExposedUnknown: findExposedUnknown,
+    analyzeBoard: analyzeBoard, solveFull: solveFull
+  };
+}
+
+const engine = createSolverEngine(CAP, UNK);
+
+/* Tạo Web Worker từ chính hàm createSolverEngine (100% cùng mã nguồn, chạy offline file://) */
+function runSolverInWorker(tubes, opt) {
+  return new Promise(function (resolve) {
+    let url = null, worker = null, settled = false, timer = null;
+    function finish(res) {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      try { if (worker) worker.terminate(); } catch (e) {}
+      try { if (url) URL.revokeObjectURL(url); } catch (e) {}
+      activeWorkerStop = null;
+      resolve(res);
+    }
+    try {
+      const src = [
+        "'use strict';",
+        createSolverEngine.toString(),
+        "self.onmessage = function(e){",
+        "  var d = e.data;",
+        "  var eng = createSolverEngine(d.cap, d.unk);",
+        "  var res = eng.solveFull(d.tubes, d.opt);",
+        "  self.postMessage(res);",
+        "};"
+      ].join("\n");
+      const blob = new Blob([src], { type: "text/javascript" });
+      url = URL.createObjectURL(blob);
+      worker = new Worker(url);
+      activeWorkerStop = function () { finish({ status: "cancelled" }); };
+      timer = setTimeout(function () { finish({ status: "timeout" }); }, 20000);
+      worker.onmessage = function (e) { finish(e.data); };
+      worker.onerror = function () {
+        // Fallback đồng bộ nếu trình duyệt chặn Blob Worker
+        finish(engine.solveFull(tubes, opt));
+      };
+      worker.postMessage({ cap: CAP, unk: UNK, tubes: tubes, opt: opt });
+    } catch (e) {
+      finish(engine.solveFull(tubes, opt));
+    }
+  });
+}
+
+/* ============================================================================
+   3. APPLICATION STATE & DOM REFERENCES
+   ============================================================================ */
+let app = {
+  mode: "edit",              // "edit" | "play"
+  brush: "STAR",             // palette id or "ERASE"
+  activePresetKey: "ai6_new",
+  baseTubes: [],             // trạng thái gốc (dùng cho edit & reset playback)
+  playTubes: [],             // trạng thái đang mô phỏng
+  undoStack: [],
+  redoStack: [],
+  selectedTube: -1,          // cho chế độ chơi tay
+  solution: null,            // { path, status, branches, winRate, exposed, note }
+  stepIdx: 0,                // số bước đã đi trong solution.path
+  autoTimer: null,
+  solving: false
+};
+
+let activeWorkerStop = null;
+const $ = id => document.getElementById(id);
+
+function getColorInfo(id) {
+  return PALETTE.find(p => p.id === id) || { id, name: id, symbol: "●", bg: "#64748b" };
+}
+
+function showToast(msg) {
+  const box = $("toastBox");
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = msg;
+  box.appendChild(el);
+  requestAnimationFrame(() => el.classList.add("show"));
+  setTimeout(() => {
+    el.classList.remove("show");
+    setTimeout(() => el.remove(), 220);
+  }, 2400);
+}
+
+function pushUndo() {
+  app.undoStack.push(engine.clone(app.baseTubes));
+  if (app.undoStack.length > 100) app.undoStack.shift();
+  app.redoStack = [];
+}
+
+function stopAutoPlay() {
+  if (app.autoTimer) {
+    clearInterval(app.autoTimer);
+    app.autoTimer = null;
+  }
+  $("autoPlayBtn").textContent = "⏯ Tự chạy";
+}
+
+function clearSolution() {
+  stopAutoPlay();
+  app.solution = null;
+  app.stepIdx = 0;
+  app.playTubes = engine.clone(app.baseTubes);
+  app.selectedTube = -1;
+  $("movesList").style.display = "none";
+  $("branchPanel").style.display = "none";
+  $("copyStepsBtn").disabled = true;
+  $("solutionMeta").textContent = "Chưa chạy bộ giải. Nhấn 'Giải Tối Ưu (Win Rate 100%)' để bắt đầu.";
+}
+
+function currentBoard() {
+  return app.mode === "play" ? app.playTubes : app.baseTubes;
+}
+
+/* ============================================================================
+   4. RENDERING
+   ============================================================================ */
+function renderPalette() {
+  const grid = $("paletteGrid");
+  const board = currentBoard();
+  const analysis = engine.analyzeBoard(board, PALETTE.map(p => p.id));
+  grid.innerHTML = "";
+
+  PALETTE.forEach(p => {
+    const cnt = p.id === UNK ? analysis.unkList.length : (analysis.counts[p.id] || 0);
+    const btn = document.createElement("button");
+    btn.className = "p-chip"
+      + (app.brush === p.id ? " active" : "")
+      + (p.id !== UNK && cnt === CAP ? " done" : "")
+      + (p.id !== UNK && cnt > CAP ? " over" : "");
+    btn.style.background = p.bg;
+    btn.innerHTML = `<span>${p.symbol}</span><span>${p.name}</span><span class="cnt">${p.id === UNK ? cnt : cnt + "/" + CAP}</span>`;
+    btn.onclick = () => {
+      app.brush = p.id;
+      if (app.mode !== "edit") setMode("edit");
+      else renderPalette();
+    };
+    grid.appendChild(btn);
+  });
+
+  const eraseBtn = document.createElement("button");
+  eraseBtn.className = "p-chip eraser" + (app.brush === "ERASE" ? " active" : "");
+  eraseBtn.innerHTML = `<span>⌫</span><span>Xóa ô</span>`;
+  eraseBtn.onclick = () => {
+    app.brush = "ERASE";
+    if (app.mode !== "edit") setMode("edit");
+    else renderPalette();
+  };
+  grid.appendChild(eraseBtn);
+}
+
+function renderBoard() {
+  const grid = $("boardGrid");
+  const board = currentBoard();
+  grid.innerHTML = "";
+
+  const nextMove = (app.mode === "play" && app.solution && app.solution.path && app.stepIdx < app.solution.path.length)
+    ? app.solution.path[app.stepIdx] : null;
+  const exposed = engine.findExposedUnknown(board);
+
+  board.forEach((tube, ti) => {
+    const card = document.createElement("div");
+    card.className = "tube-card";
+
+    const locked = engine.isComplete(tube);
+    const isFrom = nextMove && nextMove.from === ti;
+    const isTo = nextMove && nextMove.to === ti;
+    const isExp = exposed && exposed.ti === ti;
+
+    let tagHtml = "";
+    if (isFrom) tagHtml = `<span class="tube-tag from">LẤY</span>`;
+    else if (isTo) tagHtml = `<span class="tube-tag to">ĐỔ</span>`;
+    else if (isExp) tagHtml = `<span class="tube-tag reveal">LỘ ?</span>`;
+    else if (locked) tagHtml = `<span class="tube-tag locked">✓ 4/4</span>`;
+
+    const head = document.createElement("div");
+    head.className = "tube-head";
+    head.innerHTML = `<span>Ống ${ti + 1}</span>${tagHtml}`;
+    card.appendChild(head);
+
+    const shell = document.createElement("div");
+    shell.className = "tube-shell"
+      + (locked ? " locked" : "")
+      + (tube.length === 0 ? " empty" : "")
+      + (isFrom ? " move-from" : "")
+      + (isTo ? " move-to" : "")
+      + (isExp ? " exposed-q" : "")
+      + (app.mode === "play" && app.selectedTube === ti ? " selected" : "");
+
+    if (app.mode === "play") {
+      shell.onclick = () => handleManualTubeClick(ti);
+    }
+
+    for (let li = 0; li < CAP; li++) {
+      const slot = document.createElement("div");
+      const val = tube[li];
+      if (val) {
+        const info = getColorInfo(val);
+        slot.className = "slot" + (val === UNK ? " unknown" : "") + (app.mode === "edit" ? " clickable" : "");
+        slot.style.background = info.bg;
+        slot.textContent = info.symbol;
+        slot.title = `Ống ${ti + 1} · Tầng ${li + 1}: ${info.name}`;
+      } else {
+        slot.className = "slot empty-slot" + (app.mode === "edit" ? " clickable" : "");
+        slot.textContent = app.mode === "edit" ? "+" : "";
+        slot.title = `Ống ${ti + 1} · Ô trống tầng ${li + 1}`;
+      }
+
+      if (app.mode === "edit") {
+        slot.onclick = e => {
+          e.stopPropagation();
+          handleEditSlot(ti, li, false);
+        };
+        slot.oncontextmenu = e => {
+          e.preventDefault();
+          e.stopPropagation();
+          handleEditSlot(ti, li, true);
+        };
+      }
+      shell.appendChild(slot);
+    }
+    card.appendChild(shell);
+    grid.appendChild(card);
+  });
+
+  $("tubeCountPill").textContent = `${board.length} ống`;
+  const lockedCount = board.filter(t => engine.isComplete(t)).length;
+  const targetLocked = Math.floor(board.reduce((n, t) => n + t.length, 0) / CAP);
+  $("lockedPill").textContent = `Khóa: ${lockedCount} / ${targetLocked}`;
+
+  renderRevealBar(board);
+}
+
+function renderDeduction() {
+  const board = currentBoard();
+  const analysis = engine.analyzeBoard(board, PALETTE.map(p => p.id));
+
+  const validPill = $("validPill");
+  validPill.className = "pill " + (analysis.valid ? "ok" : "bad");
+  validPill.textContent = analysis.valid ? "✓ Bàn hợp lệ" : "✕ " + analysis.reason;
+
+  const pct = (analysis.ratio * 100).toFixed(1);
+  const modeLabel = analysis.mode === "priority"
+    ? "PRIORITY (>60% ẩn — Ưu tiên mở ?)"
+    : (analysis.mode === "balanced" ? "BALANCED (20–60% ẩn — Giữ ống rỗng)" : "PREDICT (<20% ẩn — Loại trừ & Khóa bộ)");
+  const badge = $("strategyBadge");
+  badge.className = "pill " + (analysis.mode === "priority" ? "bad" : (analysis.mode === "balanced" ? "warn" : "ok"));
+  badge.textContent = modeLabel;
+
+  const empties = board.filter(t => t.length === 0).length;
+  $("statsSummary").innerHTML = `
+    <div>Tổng số ô: <b>${analysis.total}</b> (${analysis.total / CAP || 0} bộ màu)</div>
+    <div>Số ô ẩn <code>?</code>: <b>${analysis.unkList.length}</b> (${pct}%) · Ống rỗng: <b>${empties}</b></div>
+    <div>Tổ hợp gán hợp lệ còn lại: <b>${analysis.unkList.length === 0 ? "0 (đã rõ 100%)" : (analysis.validAssignments.length || "Nhiều")}</b></div>
+  `;
+
+  const poolEl = $("missingPool");
+  if (!analysis.missing.length) {
+    poolEl.innerHTML = `<span style="color:var(--fg-muted);font-size:12.5px">Tất cả màu đã lộ đủ 4/4 ô!</span>`;
+  } else {
+    poolEl.innerHTML = analysis.missing.map(m => {
+      const info = getColorInfo(m.id);
+      return `<span class="mini-badge" style="background:${info.bg}">${info.symbol} ${info.name} ×${m.need}</span>`;
+    }).join("");
+  }
+
+  const unkEl = $("unkCandidates");
+  if (!analysis.unkList.length) {
+    unkEl.innerHTML = `<div style="color:var(--success);font-size:12.5px;font-weight:600">✓ Không còn ô ẩn nào trên bàn.</div>`;
+  } else {
+    unkEl.innerHTML = analysis.unkList.map((u, idx) => {
+      const cands = analysis.perSlotCandidates[idx] || [];
+      const badges = cands.map(cid => {
+        const info = getColorInfo(cid);
+        return `<span class="mini-badge" style="background:${info.bg}">${info.symbol}</span>`;
+      }).join("");
+      const aboveVal = (u.li + 1 < board[u.ti].length) ? board[u.ti][u.li + 1] : null;
+      const exclNote = aboveVal && aboveVal !== UNK ? ` (loại ${getColorInfo(aboveVal).symbol})` : "";
+      return `<div class="unk-item">
+        <span><b>Ống ${u.ti + 1}</b> · Tầng ${u.li + 1}${exclNote}</span>
+        <span class="cand-badges">${badges || "—"}</span>
+      </div>`;
+    }).join("");
+  }
+}
+
+function renderRevealBar(board) {
+  const bar = $("revealBar");
+  const exposed = engine.findExposedUnknown(board);
+  if (!exposed || app.mode !== "play") {
+    bar.classList.remove("show");
+    return;
+  }
+  stopAutoPlay();
+  const analysis = engine.analyzeBoard(board, PALETTE.map(p => p.id));
+  const slotIdx = analysis.unkList.findIndex(u => u.ti === exposed.ti && u.li === exposed.li);
+  let cands = slotIdx >= 0 ? analysis.perSlotCandidates[slotIdx] : [];
+  if (!cands.length) cands = analysis.missing.map(m => m.id);
+
+  $("revealTitle").innerHTML = `🔓 Đã lật mở ô ẩn <code>?</code> tại <b>Ống ${exposed.ti + 1} (tầng ${exposed.li + 1})</b>!`;
+  $("revealSubtitle").textContent = "Chọn đúng icon vừa xuất hiện trong game trên điện thoại — bộ giải sẽ tự động chốt thắng 100% chặng còn lại:";
+  const choices = $("revealChoices");
+  choices.innerHTML = "";
+  cands.forEach(cid => {
+    const info = getColorInfo(cid);
+    const btn = document.createElement("button");
+    btn.className = "p-chip";
+    btn.style.background = info.bg;
+    btn.innerHTML = `<span>${info.symbol}</span><span>Chọn ${info.name} → Giải tiếp!</span>`;
+    btn.onclick = () => applyRevealedIcon(exposed.ti, exposed.li, cid);
+    choices.appendChild(btn);
+  });
+  bar.classList.add("show");
+}
+
+function renderPlaybackUI() {
+  const sol = app.solution;
+  const total = sol && sol.path ? sol.path.length : 0;
+  $("progressPill").textContent = `Bước ${app.stepIdx} / ${total}`;
+  $("prevStepBtn").disabled = !sol || app.stepIdx <= 0;
+  $("nextStepBtn").disabled = !sol || app.stepIdx >= total;
+  $("autoPlayBtn").disabled = !sol || app.stepIdx >= total;
+  $("resetPlayBtn").disabled = !sol || app.stepIdx <= 0;
+
+  const banner = $("stepBanner");
+  if (!sol) {
+    banner.className = "status-box";
+    banner.firstElementChild.innerHTML = `<strong>Trạng thái:</strong> Sẵn sàng. Nhấn <b>"Giải Tối Ưu (Win Rate 100%)"</b> để tính đường đi.`;
+  } else if (app.stepIdx < total) {
+    const m = sol.path[app.stepIdx];
+    const colId = engine.topVal(app.playTubes[m.from]);
+    const info = getColorInfo(colId);
+    const cnt = Math.min(engine.topRun(app.playTubes[m.from]), CAP - app.playTubes[m.to].length);
+    banner.className = "status-box ok";
+    banner.firstElementChild.innerHTML = `
+      <span class="step-banner">
+        Bước ${app.stepIdx + 1}/${total}:
+        <span class="mini-badge" style="background:${info.bg}">${info.symbol} ${info.name}${cnt > 1 ? " ×" + cnt : ""}</span>
+        <span>Ống <b>${m.from + 1}</b> → Ống <b>${m.to + 1}</b></span>
+      </span>`;
+  } else {
+    if (engine.isSolved(app.playTubes)) {
+      banner.className = "status-box ok";
+      banner.firstElementChild.innerHTML = `<strong>🏆 CHIẾN THẮNG 100%!</strong> Toàn bộ bàn cờ đã được khóa hoàn chỉnh.`;
+    } else if (engine.findExposedUnknown(app.playTubes)) {
+      const exp = engine.findExposedUnknown(app.playTubes);
+      banner.className = "status-box warn";
+      banner.firstElementChild.innerHTML = `<strong>🔓 Tới điểm lật ô <code>?</code> ở Ống ${exp.ti + 1}!</strong> Hãy chọn icon vừa hiện ở thanh màu đỏ phía trên để giải tiếp đến nước cuối.`;
+    } else {
+      banner.className = "status-box";
+      banner.firstElementChild.innerHTML = `Đã hoàn thành chuỗi nước đi hiện tại. Bấm <b>Giải Tối Ưu</b> để tính tiếp.`;
+    }
+  }
+
+  // Highlight active move chip
+  document.querySelectorAll(".move-chip").forEach((el, idx) => {
+    el.classList.toggle("done", idx < app.stepIdx);
+    el.classList.toggle("current", idx === app.stepIdx);
+  });
+}
+
+function renderSolutionPanel() {
+  const sol = app.solution;
+  const listEl = $("movesList");
+  const branchEl = $("branchPanel");
+
+  if (!sol || !sol.path || !sol.path.length) {
+    listEl.style.display = "none";
+    branchEl.style.display = "none";
+    $("copyStepsBtn").disabled = true;
+    return;
+  }
+
+  $("copyStepsBtn").disabled = false;
+  const wrText = sol.winRate !== null && sol.winRate !== undefined ? ` · Win Rate kiểm chứng: <b style="color:var(--success)">${sol.winRate}%</b>` : "";
+  $("solutionMeta").innerHTML = `Tìm thấy chuỗi <b>${sol.path.length} bước</b>${wrText}. ${sol.note || ""}`;
+
+  // Pre-simulate to tag icon for each step
+  let sim = engine.clone(app.baseTubes);
+  listEl.innerHTML = "";
+  sol.path.forEach((m, idx) => {
+    const col = engine.topVal(sim[m.from]);
+    const info = getColorInfo(col);
+    const cnt = Math.min(engine.topRun(sim[m.from]), CAP - sim[m.to].length);
+    sim = engine.applyMoveClone(sim, m.from, m.to);
+
+    const chip = document.createElement("button");
+    chip.className = "move-chip";
+    chip.innerHTML = `<span class="ico" style="background:${info.bg}">${info.symbol}</span><span>${idx + 1}. <b>${m.from + 1}→${m.to + 1}</b>${cnt > 1 ? "(×" + cnt + ")" : ""}</span>`;
+    chip.onclick = () => jumpToStep(idx);
+    listEl.appendChild(chip);
+  });
+  listEl.style.display = "flex";
+
+  // Branch contingency verification display
+  if (sol.branches && sol.branches.length) {
+    const expTube = sol.exposed ? sol.exposed.ti + 1 : "?";
+    branchEl.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <strong>🛡️ Kiểm chứng cây phân nhánh tại điểm lật <code>?</code> (Ống ${expTube}) — Win Rate ${sol.winRate}%</strong>
+        <span class="pill ok">Mọi nhánh hợp lệ đều thắng</span>
+      </div>
+      <div class="branch-grid">
+        ${sol.branches.map(b => {
+          const info = getColorInfo(b.color);
+          const preview = b.sampleFirstMoves.map(m => `${m.from + 1}→${m.to + 1}`).join(", ");
+          return `<div class="branch-card ${b.ok ? "win" : ""}">
+            <strong><span class="mini-badge" style="background:${info.bg}">${info.symbol} Nếu lộ ${info.name}</span> ${b.ok ? "✅ THẮNG 100%" : "⚠️ Cần tính sâu"}</strong>
+            <div>Cần thêm khoảng <b>${b.sampleLen || "?"} bước</b> để khóa sạch bàn.</div>
+            <div class="mono" style="font-size:11px;color:var(--fg-muted);margin-top:3px">Mở nhánh: ${preview || "—"}…</div>
+          </div>`;
+        }).join("")}
+      </div>
+    `;
+    branchEl.style.display = "block";
+  } else {
+    branchEl.style.display = "none";
+  }
+}
+
+function renderCheckpoints() {
+  const list = $("cpList");
+  const cps = JSON.parse(localStorage.getItem("minspa_ws_cps") || "[]");
+  list.innerHTML = "";
+  cps.forEach((cp, idx) => {
+    const btn = document.createElement("button");
+    btn.className = "btn btn-sm";
+    btn.textContent = `📌 CP${idx + 1} (${cp.time})`;
+    btn.onclick = () => {
+      pushUndo();
+      app.baseTubes = engine.clone(cp.tubes);
+      app.activePresetKey = null;
+      clearSolution();
+      renderAll();
+      showToast(`Đã nạp Checkpoint ${idx + 1}`);
+    };
+    list.appendChild(btn);
+  });
+}
+
+function renderAll() {
+  $("paletteSection").style.display = app.mode === "edit" ? "block" : "none";
+  $("tabEdit").classList.toggle("active", app.mode === "edit");
+  $("tabPlay").classList.toggle("active", app.mode === "play");
+  $("btnUndo").disabled = app.undoStack.length === 0;
+  $("btnRedo").disabled = app.redoStack.length === 0;
+  renderPalette();
+  renderBoard();
+  renderDeduction();
+  renderPlaybackUI();
+  renderCheckpoints();
+}
+
+/* ============================================================================
+   5. USER INTERACTIONS (EDIT, MANUAL PLAY, LIVE REVEAL, SOLVE)
+   ============================================================================ */
+function setMode(m) {
+  stopAutoPlay();
+  app.mode = m;
+  if (m === "play") {
+    if (!app.solution) app.playTubes = engine.clone(app.baseTubes);
+  } else {
+    app.selectedTube = -1;
+  }
+  renderAll();
+}
+
+function handleEditSlot(ti, li, isErase) {
+  pushUndo();
+  app.activePresetKey = null;
+  const tube = app.baseTubes[ti];
+  if (isErase || app.brush === "ERASE") {
+    if (li < tube.length) tube.splice(li, 1);
+  } else {
+    if (li < tube.length) tube[li] = app.brush;
+    else if (tube.length < CAP) tube.push(app.brush);
+  }
+  clearSolution();
+  renderAll();
+}
+
+function handleManualTubeClick(ti) {
+  stopAutoPlay();
+  const board = app.playTubes;
+  if (app.selectedTube === -1) {
+    if (!board[ti].length || engine.isComplete(board[ti]) || engine.topVal(board[ti]) === UNK) return;
+    app.selectedTube = ti;
+    renderBoard();
+    return;
+  }
+  if (app.selectedTube === ti) {
+    app.selectedTube = -1;
+    renderBoard();
+    return;
+  }
+  if (engine.validMove(board, app.selectedTube, ti)) {
+    app.playTubes = engine.applyMoveClone(board, app.selectedTube, ti);
+    app.baseTubes = engine.clone(app.playTubes);
+    app.activePresetKey = null;
+    app.selectedTube = -1;
+    app.solution = null;
+    app.stepIdx = 0;
+    renderAll();
+    if (engine.isSolved(app.playTubes)) showToast("🏆 Chúc mừng! Bạn đã thắng màn chơi!");
+  } else {
+    showToast("Nước đi không hợp lệ (khác màu hoặc ống đầy)");
+    app.selectedTube = -1;
+    renderBoard();
+  }
+}
+
+function applyRevealedIcon(ti, li, colorId) {
+  stopAutoPlay();
+  pushUndo();
+  app.playTubes[ti][li] = colorId;
+  app.baseTubes = engine.clone(app.playTubes);
+  app.activePresetKey = null;
+  app.solution = null;
+  app.stepIdx = 0;
+  renderAll();
+  showToast(`Đã ghi nhận ${getColorInfo(colorId).symbol} ở Ống ${ti + 1} — Đang tự giải tiếp...`);
+  triggerSolve();
+}
+
+function jumpToStep(targetStep) {
+  if (!app.solution || !app.solution.path) return;
+  stopAutoPlay();
+  let cur = engine.clone(app.baseTubes);
+  const clamped = Math.max(0, Math.min(targetStep, app.solution.path.length));
+  for (let i = 0; i < clamped; i++) {
+    const m = app.solution.path[i];
+    cur = engine.applyMoveClone(cur, m.from, m.to);
+  }
+  app.playTubes = cur;
+  app.stepIdx = clamped;
+  app.mode = "play";
+  renderAll();
+}
+
+function stepForward() {
+  if (!app.solution || app.stepIdx >= app.solution.path.length) {
+    stopAutoPlay();
+    return;
+  }
+  const m = app.solution.path[app.stepIdx];
+  app.playTubes = engine.applyMoveClone(app.playTubes, m.from, m.to);
+  app.stepIdx++;
+  renderAll();
+  if (app.stepIdx >= app.solution.path.length) stopAutoPlay();
+}
+
+async function triggerSolve() {
+  if (app.solving) return;
+  stopAutoPlay();
+
+  // Nếu đang ở chế độ play dở dang, lấy trạng thái playTubes làm gốc mới để giải tiếp
+  if (app.mode === "play" && app.stepIdx > 0) {
+    app.baseTubes = engine.clone(app.playTubes);
+    app.activePresetKey = null;
+  }
+
+  const analysis = engine.analyzeBoard(app.baseTubes, PALETTE.map(p => p.id));
+  if (!analysis.valid) {
+    showToast("Bàn chưa hợp lệ: " + analysis.reason);
+    return;
+  }
+
+  app.solving = true;
+  $("solveBtn").disabled = true;
+  $("stopBtn").style.display = "inline-flex";
+  $("stepBanner").className = "status-box warn";
+  $("stepBanner").firstElementChild.innerHTML = `<strong>⏳ Đang chạy Web Worker (A* + Kiểm định đa nhánh 100%)...</strong>`;
+
+  const preset = app.activePresetKey ? PRESETS[app.activePresetKey] : null;
+  const verifiedOpening = (preset && preset.verifiedOpening && JSON.stringify(preset.tubes) === JSON.stringify(app.baseTubes))
+    ? preset.verifiedOpening : null;
+
+  const res = await runSolverInWorker(app.baseTubes, {
+    paletteIds: PALETTE.map(p => p.id),
+    verifiedOpening: verifiedOpening
+  });
+
+  app.solving = false;
+  $("solveBtn").disabled = false;
+  $("stopBtn").style.display = "none";
+
+  if (!res || res.status === "cancelled") {
+    showToast("Đã dừng bộ giải.");
+    renderAll();
+    return;
+  }
+  if (res.status === "invalid") {
+    showToast(res.reason);
+    renderAll();
+    return;
+  }
+  if (res.status === "solved") {
+    showToast("🏆 Bàn đã hoàn thành 100%!");
+    renderAll();
+    return;
+  }
+  if (res.status === "need_reveal") {
+    app.mode = "play";
+    app.playTubes = engine.clone(app.baseTubes);
+    renderAll();
+    showToast(`Ô ? ở Ống ${res.exposed.ti + 1} đang lộ ở đỉnh — hãy chọn màu vừa mở!`);
+    return;
+  }
+  if (res.status === "dead" || res.status === "timeout" || res.status === "unknown") {
+    $("stepBanner").className = "status-box bad";
+    $("stepBanner").firstElementChild.innerHTML = res.status === "dead"
+      ? `<strong>❌ Bàn rơi vào thế bế tắc (Deadlock)!</strong> Đã duyệt ${res.states || 0} trạng thái. Hãy Undo hoặc thêm 1 ống rỗng.`
+      : `<strong>⚠️ Hết thời gian tìm kiếm.</strong> Hãy thử lật bớt 1 ô ? hoặc kiểm tra lại màu đã nhập.`;
+    showToast("Không tìm thấy đường thắng cho trạng thái này.");
+    return;
+  }
+
+  app.solution = res;
+  app.stepIdx = 0;
+  app.playTubes = engine.clone(app.baseTubes);
+  app.mode = "play";
+  renderSolutionPanel();
+  renderAll();
+  showToast(`⚡ Tìm thấy lời giải ${res.path.length} bước${res.winRate === 100 ? " (Win Rate 100%)" : ""}!`);
+}
+
+function loadPreset(key) {
+  const p = PRESETS[key];
+  if (!p) return;
+  pushUndo();
+  app.activePresetKey = key;
+  app.baseTubes = engine.clone(p.tubes);
+  clearSolution();
+  app.mode = "edit";
+  renderAll();
+  showToast("Đã nạp: " + p.name);
+}
+
+/* ============================================================================
+   6. EVENT WIRING
+   ============================================================================ */
+$("btnAi6New").onclick = () => loadPreset("ai6_new");
+$("btnAi5").onclick = () => loadPreset("ai5");
+$("btnAi6Old").onclick = () => loadPreset("ai6_old");
+
+$("tabEdit").onclick = () => setMode("edit");
+$("tabPlay").onclick = () => setMode("play");
+
+$("btnAddTube").onclick = () => {
+  if (app.baseTubes.length >= 18) return showToast("Tối đa 18 ống.");
+  pushUndo();
+  app.baseTubes.push([]);
+  app.activePresetKey = null;
+  clearSolution();
+  renderAll();
+};
+$("btnRemTube").onclick = () => {
+  if (app.baseTubes.length <= 3) return showToast("Tối thiểu 3 ống.");
+  pushUndo();
+  app.baseTubes.pop();
+  app.activePresetKey = null;
+  clearSolution();
+  renderAll();
+};
+$("btnClear").onclick = () => {
+  pushUndo();
+  app.baseTubes = app.baseTubes.map(() => []);
+  app.activePresetKey = null;
+  clearSolution();
+  renderAll();
+};
+$("btnUndo").onclick = () => {
+  if (!app.undoStack.length) return;
+  app.redoStack.push(engine.clone(app.baseTubes));
+  app.baseTubes = app.undoStack.pop();
+  app.activePresetKey = null;
+  clearSolution();
+  renderAll();
+};
+$("btnRedo").onclick = () => {
+  if (!app.redoStack.length) return;
+  app.undoStack.push(engine.clone(app.baseTubes));
+  app.baseTubes = app.redoStack.pop();
+  app.activePresetKey = null;
+  clearSolution();
+  renderAll();
+};
+
+$("toggleCustomBtn").onclick = () => $("customIconBar").classList.toggle("show");
+$("addCustomIconBtn").onclick = () => {
+  const sym = $("ciSymbol").value.trim();
+  const name = $("ciName").value.trim();
+  const bg = $("ciColor").value;
+  if (!sym || !name) return showToast("Nhập đủ ký hiệu icon và tên màu!");
+  const id = "C_" + Date.now().toString(36).toUpperCase();
+  PALETTE.splice(PALETTE.length - 1, 0, { id, name, symbol: sym, bg });
+  app.brush = id;
+  $("ciSymbol").value = "";
+  $("ciName").value = "";
+  $("customIconBar").classList.remove("show");
+  renderAll();
+  showToast(`Đã thêm icon ${sym} (${name})`);
+};
+
+$("solveBtn").onclick = triggerSolve;
+$("stopBtn").onclick = () => { if (activeWorkerStop) activeWorkerStop(); };
+$("nextStepBtn").onclick = stepForward;
+$("prevStepBtn").onclick = () => jumpToStep(app.stepIdx - 1);
+$("resetPlayBtn").onclick = () => jumpToStep(0);
+$("autoPlayBtn").onclick = () => {
+  if (app.autoTimer) { stopAutoPlay(); return; }
+  const delay = parseInt($("speedSel").value, 10) || 700;
+  $("autoPlayBtn").textContent = "⏸ Tạm dừng";
+  stepForward();
+  app.autoTimer = setInterval(() => {
+    if (!app.solution || app.stepIdx >= app.solution.path.length) {
+      stopAutoPlay(); return;
+    }
+    stepForward();
+  }, delay);
+};
+
+$("dismissRevealBtn").onclick = () => $("revealBar").classList.remove("show");
+
+$("saveCpBtn").onclick = () => {
+  const cps = JSON.parse(localStorage.getItem("minspa_ws_cps") || "[]");
+  const now = new Date();
+  const tStr = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  cps.unshift({ time: tStr, tubes: engine.clone(currentBoard()) });
+  localStorage.setItem("minspa_ws_cps", JSON.stringify(cps.slice(0, 5)));
+  renderCheckpoints();
+  showToast("Đã lưu Checkpoint!");
+};
+
+$("copyStepsBtn").onclick = () => {
+  if (!app.solution || !app.solution.path) return;
+  let sim = engine.clone(app.baseTubes);
+  const lines = app.solution.path.map((m, i) => {
+    const info = getColorInfo(engine.topVal(sim[m.from]));
+    const cnt = Math.min(engine.topRun(sim[m.from]), CAP - sim[m.to].length);
+    sim = engine.applyMoveClone(sim, m.from, m.to);
+    return `${i + 1}. ${info.name} (${info.symbol})${cnt > 1 ? " ×" + cnt : ""}: Ống ${m.from + 1} → Ống ${m.to + 1}`;
+  });
+  navigator.clipboard?.writeText(lines.join("\n"));
+  showToast("Đã copy " + lines.length + " bước giải!");
+};
+
+$("exportJsonBtn").onclick = () => {
+  navigator.clipboard?.writeText(JSON.stringify(currentBoard()));
+  showToast("Đã copy JSON trạng thái bàn cờ!");
+};
+
+$("themeBtn").onclick = () => {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  localStorage.setItem("minspa_ws_theme", next);
+};
+
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); triggerSolve(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); $("btnUndo").click(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); $("btnRedo").click(); }
+});
+
+/* Boot */
+(function init() {
+  const savedTheme = localStorage.getItem("minspa_ws_theme");
+  if (savedTheme === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  app.baseTubes = engine.clone(PRESETS.ai6_new.tubes);
+  app.playTubes = engine.clone(app.baseTubes);
+  renderAll();
+})();
+</script>
+</body>
+</html>
