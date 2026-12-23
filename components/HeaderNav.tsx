@@ -13,7 +13,7 @@ import enDict from '@/lib/i18n/dictionaries/en.json';
 
 const DICTS: Record<string, Dictionary> = { vi: viDict as Dictionary, en: enDict as Dictionary };
 
-function getNavItems(t: (k: string) => string) {
+function getNavItems(t: (_k: string) => string) {
   return [
     { id: 'Deal-Chan-Dong', label: t('nav.deal'), href: '#category-Deal-Chan-Dong' },
     { id: 'Goi-duong-sinh', label: t('nav.hairWash'), href: '#category-Goi-duong-sinh' },
@@ -24,7 +24,7 @@ function getNavItems(t: (k: string) => string) {
     { id: 'faq', label: t('nav.faq'), href: '/faq' },
   ];
 }
-function getMobileNavItems(t: (k: string) => string) {
+function getMobileNavItems(t: (_k: string) => string) {
   return [
     { id: 'Deal-Chan-Dong', label: t('nav.mobile.deal'), href: '#category-Deal-Chan-Dong' },
     { id: 'Goi-duong-sinh', label: t('nav.mobile.hairWash'), href: '#category-Goi-duong-sinh' },

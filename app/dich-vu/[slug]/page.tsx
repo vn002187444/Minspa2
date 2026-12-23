@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { createAnonClient } from '@/utils/supabase/server';
 import { formatSeoTitle } from '@/lib/utils';
-import { Clock, ArrowLeft, Calendar, Phone, Star, CheckCircle2 } from 'lucide-react';
+import { Clock, Calendar, Phone, Star, CheckCircle2 } from 'lucide-react';
 import BottomNavigation from '@/components/BottomNavigation';
 
 export const revalidate = 3600;

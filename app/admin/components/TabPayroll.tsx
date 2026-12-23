@@ -3,8 +3,6 @@
 import { useState, useEffect, useTransition } from 'react';
 import {
   Wallet,
-  Calculator,
-  Download,
   CheckCircle2,
   AlertCircle,
   TrendingUp,

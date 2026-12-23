@@ -4,17 +4,8 @@ import { getBlogPostBySlug, getBlogPosts } from '../actions';
 import ShareButton from './ShareButton';
 import { notFound } from 'next/navigation';
 import { sanitizeHtml } from '@/lib/sanitize';
-import { cleanBlogTitle, formatSeoTitle } from '@/lib/utils';
+import { formatSeoTitle } from '@/lib/utils';
 import { isBrokenViSlug } from '@/lib/blog-niche';
-
-function stripMarkdownFences(raw: string): string {
-  if (!raw) return '';
-  return raw
-    .replace(/^\s*```(?:markdown|md|html)?\s*\r?\n/i, '')
-    .replace(/\r?\n\s*```\s*$/g, '')
-    .replace(/^```(?:markdown|md|html)?\s*$/gim, '')
-    .trim();
-}
 
 function isHtmlContent(text: string): boolean {
   try {

@@ -8,7 +8,7 @@ export const revalidate = 3600;
 import { 
   ArrowRight, Sparkles, MapPin, Phone, Clock, 
   Calendar, ChevronRight,
-  Facebook, MessageSquare, ArrowUpRight
+  Facebook, MessageSquare
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import ServiceBookButton from '@/components/ServiceBookButton';

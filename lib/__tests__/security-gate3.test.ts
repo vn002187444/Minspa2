@@ -21,6 +21,7 @@ import {
   markCustomerNotificationRead,
 } from '@/app/booking/actions/notifications';
 import { saveCustomerPushSubscription } from '@/app/push-actions';
+import { upsertClientTreatmentNotes } from '@/app/staff/actions/treatment-notes';
 
 describe('Gate-3 Security: booking-token (HMAC-SHA256)', () => {
   const originalSecret = process.env.JWT_SECRET;
@@ -150,5 +151,63 @@ describe('Gate-3 Security: saveCustomerPushSubscription', () => {
     const res = await saveCustomerPushSubscription('cust-1', validSub, { bookingToken: token });
     expect(res).toEqual({ success: true });
     expect(update).toHaveBeenCalledWith({ notification_token: validSub });
+  });
+});
+
+describe('Gate-5 Security: treatment-notes.ts RBAC & audit_logs', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('rejects unauthenticated or non-staff callers without touching Supabase', async () => {
+    mocks.getSession.mockResolvedValue(null);
+    const res1 = await upsertClientTreatmentNotes('0901234567', {
+      gel_color_code: '',
+      hair_formula: '',
+      allergies: 'latex',
+      notes: '',
+    });
+    expect(res1).toEqual({ success: false, error: 'Unauthorized' });
+
+    mocks.getSession.mockResolvedValue({ user: { id: 'c-1', role: 'CUSTOMER' } });
+    const res2 = await upsertClientTreatmentNotes('0901234567', {
+      gel_color_code: '',
+      hair_formula: '',
+      allergies: 'latex',
+      notes: '',
+    });
+    expect(res2).toEqual({ success: false, error: 'Unauthorized' });
+    expect(mocks.createServiceClient).not.toHaveBeenCalled();
+  });
+
+  it('writes audit_logs entry when staff modifies allergies', async () => {
+    mocks.getSession.mockResolvedValue({ user: { id: 'staff-1', role: 'STAFF' } });
+    const auditInsert = vi.fn().mockResolvedValue({ error: null });
+    const maybeSingle = vi.fn().mockResolvedValue({ data: { allergies: 'none' }, error: null });
+    const eq = vi.fn().mockReturnValue({ maybeSingle });
+    const select = vi.fn().mockReturnValue({ eq });
+    const upsert = vi.fn().mockResolvedValue({ error: null });
+
+    const from = vi.fn((table: string) => {
+      if (table === 'audit_logs') return { insert: auditInsert };
+      return { select, upsert };
+    });
+    mocks.createServiceClient.mockResolvedValue({ from });
+
+    const res = await upsertClientTreatmentNotes('0901234567', {
+      gel_color_code: 'G-01',
+      hair_formula: 'H-77',
+      allergies: 'ammonia',
+      notes: 'test',
+    });
+
+    expect(res).toEqual({ success: true });
+    expect(auditInsert).toHaveBeenCalledTimes(1);
+    expect(auditInsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user_id: 'staff-1',
+        action: 'UPDATE_CUSTOMER_ALLERGIES',
+      })
+    );
   });
 });
