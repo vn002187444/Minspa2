@@ -33,8 +33,8 @@ export async function GET(req: Request) {
     .lte('start_time', tenMinutesFromNow);
 
   if (fetchErr) {
-    console.error('Failed to fetch upcoming appointments:', fetchErr);
-    return NextResponse.json({ error: fetchErr.message }, { status: 500 });
+    console.error('[CRON/REMINDERS] Failed to fetch upcoming appointments:', fetchErr);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 
   let sentCount = 0;

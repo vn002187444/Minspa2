@@ -69,21 +69,12 @@ export const createServiceClient = async () => {
   const serviceKey =
     process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
   if (!serviceKey) {
-    const msg =
-      '[SUPABASE] SUPABASE_SERVICE_ROLE_KEY/SUPABASE_SECRET_KEY is missing. ' +
-      'Fail-closed: refusing to fall back to ANON_KEY for privileged server operations.';
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error(msg);
-    }
-    console.warn(msg + ' (dev fallback only)');
-  }
-  const supabaseKey = serviceKey || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!supabaseKey) {
     throw new Error(
-      'Neither SUPABASE_SERVICE_ROLE_KEY/SUPABASE_SECRET_KEY nor NEXT_PUBLIC_SUPABASE_ANON_KEY is set.'
+      '[SUPABASE] SUPABASE_SERVICE_ROLE_KEY/SUPABASE_SECRET_KEY is missing. ' +
+      'Fail-closed in all environments: refusing to fall back to ANON_KEY.'
     );
   }
-  return buildClient(supabaseUrl, supabaseKey);
+  return buildClient(supabaseUrl, serviceKey);
 };
 
 /**

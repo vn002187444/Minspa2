@@ -13,7 +13,8 @@
 | Mốc kiểm toán | Ngày | Điểm chốt | Lỗi P0 / P1 / P2 | Trạng thái & Ghi chú chính |
 | :--- | :---: | :---: | :---: | :--- |
 | **Baseline Swarm Audit** | **19/12/2026** | **50.5 / 100** *(trần P0 ≤ 59)* | **5 / 10 / 11** | **CẦN VÁ P0 NGAY** — Nền tảng SEO/JSON-LD/Vitest tốt, nhưng lộ `.env.local` trên Drive, IDOR ở Booking/Push/Notifications, `auto_seo_config` RLS mở public, `completeAppointment` gọi `background-tasks` bị 401 100%, rò rỉ kênh Realtime |
-| **Gate-2 Re-Audit** | **20/12/2026** | **VERIFIED (0 P0)** | **0 / 0 / 0** | **PASS** — Waves 1–4 live (d092a7), CI 5/5 xanh (Playwright E2E Smoke 375×812 & 1440×900), 2 SQL migrations + Supabase Vault CRON_SECRET (64-char real key, synced Vercel + Vault + MinPanel m-1797702868496), /en self-canonical & og-default.png verified live |
+| **Gate-2 Re-Audit** | **20/12/2026** | **VERIFIED (0 P0)** | **0 / 0 / 0** | **PASS** — Waves 1–4 live (`0d092a7`), CI 5/5 xanh (Playwright E2E Smoke 375×812 & 1440×900), 2 SQL migrations + Supabase Vault CRON_SECRET (64-char real key, synced Vercel + Vault + MinPanel `bm-1797702868496`), /en self-canonical & og-default.png verified live |
+| **Gate-3 Re-Audit** | **23/12/2026** | **67 / 100** *(chặn P0)* | **2 / 5 / 3** | **FAIL → ĐÃ VÁ** — Gemini Neon (`aistudio-mcp`) bác bỏ 0/0/0; đã vá: tách `notifyWaitlistForCancelledSlot` khỏi `use server`, khóa IDOR `notifications.ts`, fail-closed `createServiceClient`, HMAC `booking-token` cho Push & `usePackageId`, rate-limit kép IP+Phone, `<html lang>` động `/en`, ẩn `fetchErr.message` cron, Zod+audit_logs `allergies`, gỡ `unsafe-eval` prod CSP + test `security-gate3.test.ts` |
 
 ## 2. Bảng điểm 8 Trụ cột (Baseline 19/12/2026)
 

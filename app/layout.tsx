@@ -125,7 +125,10 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const baseUrl = getBaseUrl();
-  const lang = DEFAULT_LOCALE;
+  const { headers } = await import('next/headers');
+  const hdrs = await headers();
+  const locale = hdrs.get('x-locale');
+  const lang = locale === 'en' ? 'en' : DEFAULT_LOCALE;
 
   return (
     <html

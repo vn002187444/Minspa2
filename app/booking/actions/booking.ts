@@ -1,7 +1,10 @@
 'use server'
 
 import { z } from 'zod';
+import { headers } from 'next/headers';
 import { createClient } from "@/utils/supabase/server";
+import { getSession } from "@/utils/auth";
+import { signBookingToken, verifyBookingToken } from "@/lib/booking-token";
 import { format } from "date-fns";
 import { sendPushNotification } from "@/utils/push";
 import { lockTimeSlots, incrementSlotLimit } from "@/lib/booking-engine";
@@ -30,7 +33,17 @@ const bookingSchema = z.object({
   serviceIds: z.array(z.string()).min(1, 'Vui lòng chọn ít nhất 1 dịch vụ'),
   usePackageId: z.string().nullable().optional(),
   buyPackageId: z.string().nullable().optional(),
+  bookingToken: z.string().min(10).max(512).optional(),
 });
+
+const PRIVILEGED_ROLES = new Set(['ADMIN', 'MANAGER', 'STAFF']);
+
+async function getClientIp(): Promise<string> {
+  const h = await headers();
+  const forwarded = h.get('x-forwarded-for');
+  if (forwarded) return forwarded.split(',')[0].trim();
+  return h.get('x-real-ip')?.trim() || 'unknown';
+}
 
 interface ServiceRow {
   id: string;
@@ -49,9 +62,13 @@ export async function submitBooking(inputData: unknown) {
     const formData = parsed.data;
     const cleanPhone = formData.phone.replace(/\s+/g, '');
 
-    // Rate-limit fail-closed per phone to prevent spam bookings
-    const rl = await rateLimit(`booking:${cleanPhone}`, 5, 60);
-    if (!rl.allowed) {
+    // Dual rate-limit (IP + phone) fail-closed to prevent spam bookings
+    const ip = await getClientIp();
+    const [ipRl, phoneRl] = await Promise.all([
+      rateLimit(`booking:ip:${ip}`, 10, 60),
+      rateLimit(`booking:phone:${cleanPhone}`, 5, 60),
+    ]);
+    if (!ipRl.allowed || !phoneRl.allowed) {
       return { success: false, error: 'Bạn thao tác đặt lịch quá nhanh. Vui lòng thử lại sau 1 phút.' };
     }
 
@@ -94,6 +111,19 @@ export async function submitBooking(inputData: unknown) {
 
     let custPkg = custPkgResult?.data || null;
     // Strict package ownership & active status validation (anti-IDOR)
+    if (formData.usePackageId) {
+      const session = await getSession();
+      const role = String((session?.user as { role?: string } | undefined)?.role || '').toUpperCase();
+      const isStaff = Boolean(session?.user && PRIVILEGED_ROLES.has(role));
+      const verifiedToken = verifyBookingToken(formData.bookingToken);
+      const hasValidToken = Boolean(verifiedToken && verifiedToken.customerId === String(customerId));
+      if (!isStaff && !hasValidToken) {
+        return {
+          success: false,
+          error: 'Cần xác thực phiên hợp lệ hoặc liên hệ lễ tân để sử dụng gói liệu trình.',
+        };
+      }
+    }
     if (custPkg) {
       const isOwned = String(custPkg.customer_id) === String(customerId);
       const isActive = custPkg.status === 'ACTIVE' && Number(custPkg.remaining_sessions || 0) > 0;
@@ -223,7 +253,18 @@ export async function submitBooking(inputData: unknown) {
 
     Promise.all(bgTasks);
 
-    return { success: true, customerId: customerId };
+    let bookingToken: string | undefined;
+    try {
+      bookingToken = signBookingToken({
+        customerId: String(customerId),
+        bookingId: String(appt.id),
+        ttlSeconds: 3600,
+      });
+    } catch (e) {
+      logger.error('[BOOKING] Failed to sign booking token', e instanceof Error ? e : undefined);
+    }
+
+    return { success: true, customerId: customerId, bookingId: appt.id, bookingToken };
   } catch (error: unknown) {
     return { success: false, error: error instanceof Error ? error.message : 'Lỗi không xác định' };
   }

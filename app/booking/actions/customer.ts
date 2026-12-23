@@ -221,7 +221,7 @@ export async function cancelAppointmentByCustomer(appointmentId: string) {
 
   await unlockTimeSlots(appointmentId);
   if (appt.start_time) {
-    const { notifyWaitlistForCancelledSlot } = await import('./waitlist');
+    const { notifyWaitlistForCancelledSlot } = await import('@/lib/waitlist-service');
     void notifyWaitlistForCancelledSlot(appt.start_time);
   }
 
